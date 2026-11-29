@@ -1,0 +1,104 @@
+[
+  {
+    "additionalPlain": "Zeta is an equal opportunity employer. We celebrate diversity and are committed to creating an inclusive environment for all employees. We encourage applicants from all backgrounds, cultures, and comm",
+    "additional": "<div>Zeta is an equal opportunity employer. We celebrate diversity and are committed to creating an inclusive environment for all employees. We encourage applicants from all backgrounds, cultures, and communities to apply and believe that a diverse workforce is key to our success.</div>",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Risk & Compliance",
+      "location": "Hyderabad",
+      "team": "Cloud & Product Security",
+      "allLocations": ["Hyderabad"]
+    },
+    "createdAt": 1788866461675,
+    "descriptionPlain": "About us:\nBuild the future of banking.\n\nZeta is a next-generation banking technology company providing cloud-native, fully stackable processing and core banking platforms for issuers. With a focus on ",
+    "description": "<div>\n<div style=\"text-align: justify;\"><strong>About us:<br>Build the future of banking.<br><br></strong></div>\n<div style=\"text-align: justify;\"><a rel=\"noopener noreferrer\" href=\"https://www.zeta.tech/in/\" class=\"postings-link\"><u>Zeta</u></a> is a next-generation banking technology company providing cloud-native, fully stackable processing and core banking platforms for issuers. With a focus on scalability, compliance, and innovation, Zeta empowers financial institutions to modernize their technology infrastructure and deliver secure, seamless digital banking experiences.&nbsp;</div>",
+    "id": "38accd53-250f-4e8f-b635-261f31f78b65",
+    "lists": [
+      {
+        "text": "Responsibilities:",
+        "content": "<div>\n<div><strong data-olk-copy-source=\"MessageBody\">1. Monitoring &amp; Escalation Handling</strong></div>\n\n<li>Perform full-time monitoring alongside L1, actively working the alert queue during high-volume periods, while also handling escalations from L1 analysts.</li>"
+      },
+      {
+        "text": "Skills:",
+        "content": "<div>&nbsp;</div>\n\n<li>Strong working knowledge of <strong>SIEM query languages</strong>&nbsp;— direct experience with&nbsp;<strong>OpenSearch Query DSL, Lucene syntax, KQL, SPL, or equivalent</strong>"
+      }
+    ],
+    "text": "Analyst II - SIEM/SecOps",
+    "country": "IN",
+    "workplaceType": "onsite",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "<div>\n<div style=\"text-align: justify;\"><strong>About us:<br>Build the future of banking.<br><br></strong></div>\n<div style=\"text-align: justify;\"><a class=\"postings-link\" href=\"https://www.zeta.tech/in/\" target=\"_blank\" rel=\"noopener noreferrer\"><u>Zeta</u></a> is a next-generation banking technology company providing cloud-native, fully stackable processing and core banking platforms for issuers. With a focus on scalability, compliance, and innovation, Zeta empowers financial institutions to modernize their technology infrastructure and deliver secure, seamless digital banking experiences.&nbsp;</div>",
+    "descriptionBodyPlain": "About us:\nBuild the future of banking.\n\nZeta is a next-generation banking technology company providing cloud-native, fully stackable processing and core banking platforms for issuers. With a focus on ",
+    "hostedUrl": "https://jobs.lever.co/zeta/38accd53-250f-4e8f-b635-261f31f78b65",
+    "applyUrl": "https://jobs.lever.co/zeta/38accd53-250f-4e8f-b635-261f31f78b65/apply"
+  },
+  {
+    "additionalPlain": "Equal Opportunity\nZeta is an equal opportunity employer. We celebrate diversity and are committed to creating an inclusive environment for all employees. We encourage applicants from all backgrounds, ",
+    "additional": "<div>\n<h2 data-local-id=\"18bd348c9d5c\" data-renderer-start-pos=\"9350\" tabindex=\"-1\" id=\"Equal-Opportunity\">Equal Opportunity</h2>\n<p style=\"text-align: justify;\">Zeta is an equal opportunity employer. We celebrate diversity and are committed to creating an inclusive environment for all employees. We encourage applicants from all backgrounds, cultures, and communities to apply and believe that a diverse workforce is key to our success</p>",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "CEO Office",
+      "location": "Mumbai / Bangalore",
+      "team": "Legal",
+      "allLocations": ["Mumbai / Bangalore"]
+    },
+    "createdAt": 1785149017879,
+    "descriptionPlain": "About Us\nBuild the future of banking.\nZeta is a next-generation banking technology company providing cloud-native, fully stackable processing and core banking platforms for issuers. With a focus on sc",
+    "description": "<div>\n<h3 data-renderer-start-pos=\"13\" data-local-id=\"7a3404040916\"><strong data-renderer-mark=\"true\">About Us</strong></h3>\n<h4 data-renderer-start-pos=\"13\" data-local-id=\"7a3404040916\"><strong data-renderer-mark=\"true\">Build the future of banking.</strong></h4>\n<a data-renderer-mark=\"true\" data-is-router-link=\"false\" data-testid=\"link-with-safety\" href=\"https://www.zeta.tech/in/\" title=\"https://www.zeta.tech/in/\"><span data-renderer-mark=\"true\">Zeta</span>",
+    "id": "892ad297-ed0e-4f9c-98b8-fd30358a5517",
+    "lists": [
+      {
+        "text": "Responsibilities",
+        "content": "\n<li>\n<p>Draft, review, and negotiate B2B SaaS contracts, outsourcing contracts, software development agreements, license agreements, and managed-services, partnership, and third-party vendor agreements with clients, financial institutions, and technology partners, making sure they align with legal and business requirements.</p>"
+      },
+      {
+        "text": "Skills",
+        "content": "\n<li>\n<p><strong>Regulatory and commercial acumen</strong>: Commercially minded, pragmatic; translates complex legal and regulatory issues into clear, actionable guidance for non-legal stakeholders.</p>"
+      }
+    ],
+    "text": "Associate Director - Legal",
+    "country": "IN",
+    "workplaceType": "onsite",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "<div>\n<h3 data-local-id=\"7a3404040916\" data-renderer-start-pos=\"13\"><strong data-renderer-mark=\"true\">About Us</strong></h3>\n<h4 data-local-id=\"7a3404040916\" data-renderer-start-pos=\"13\"><strong data-renderer-mark=\"true\">Build the future of banking.</strong></h4>\n<a title=\"https://www.zeta.tech/in/\" href=\"https://www.zeta.tech/in/\" data-testid=\"link-with-safety\" data-is-router-link=\"false\" data-renderer-mark=\"true\"><span data-renderer-mark=\"true\">Zeta</span>",
+    "descriptionBodyPlain": "About Us\nBuild the future of banking.\nZeta is a next-generation banking technology company providing cloud-native, fully stackable processing and core banking platforms for issuers. With a focus on sc",
+    "hostedUrl": "https://jobs.lever.co/zeta/892ad297-ed0e-4f9c-98b8-fd30358a5517",
+    "applyUrl": "https://jobs.lever.co/zeta/892ad297-ed0e-4f9c-98b8-fd30358a5517/apply"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Matrix US",
+      "location": "East Coast",
+      "team": "Solution Engineering",
+      "allLocations": ["East Coast"]
+    },
+    "createdAt": 1789038983632,
+    "descriptionPlain": "About Zeta:\nZeta is a globally recognized next-gen banking technology company. Our modern platforms enable financial institutions and fintechs to launch extensible and compliant banking asset and liab",
+    "description": "<div>\n<p style=\"text-align: justify;\"><strong><span data-ccp-parastyle=\"First Paragraph\" data-ccp-parastyle-defn=\"{&quot;ObjectId&quot;:&quot;276295ed-5df2-5456-988c-5fdbab071054|1&quot;,&quot;ClassId&quot;:1073872969,&quot;Properties&quot;:[201342446,&quot;1&quot;,201342447,&quot;5&quot;,201342448,&quot;1&quot;,201342449,&quot;1&quot;,469777841,&quot;Aptos&quot;,469777842,&quot;&quot;,469777843,&quot;Aptos&quot;,469777844,&quot;Aptos&quot;,201341986,&quot;1&quot;,469769226,&quot;Aptos&quot;,268442635,&quot;24&quot;,335559739,&quot;180&quot;,335559738,&quot;180&quot;,469775450,&quot;First Paragraph&quot;,201340122,&quot;2&quot;,134234082,&quot;true&quot;,134233614,&quot;true&quot;,469778129,&quot;FirstParagraph&quot;,335572020,&quot;1&quot;,469775498,&quot;Body Text&quot;,469778324,&quot;Body Text&quot;]}\">About Zeta:</span>",
+    "id": "fe9b2558-10da-4a2c-907f-0dee2a1d76be",
+    "lists": [
+      {
+        "text": "Responsibilities",
+        "content": "<div>\n<div>\n<p aria-level=\"2\" role=\"heading\"><strong><span data-ccp-parastyle=\"heading 2\">Know the Stack</span><span data-ccp-props=\"{&quot;134245418&quot;:true,&quot;134245529&quot;:true,&quot;335559738&quot;:200,&quot;335559739&quot;:80}\">&nbsp;</span>"
+      },
+      {
+        "text": "Key Performance Metrics ",
+        "content": "<div>\n<p><strong><span data-contrast=\"none\">What you build and own:</span><span data-ccp-props=\"{&quot;335559739&quot;:120}\">&nbsp;</span>"
+      }
+    ],
+    "text": "Director -  Product and Solutions Engineering",
+    "country": "US",
+    "workplaceType": "remote",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "<div>\n<p style=\"text-align: justify;\"><strong><span data-ccp-parastyle-defn=\"{&quot;ObjectId&quot;:&quot;276295ed-5df2-5456-988c-5fdbab071054|1&quot;,&quot;ClassId&quot;:1073872969,&quot;Properties&quot;:[201342446,&quot;1&quot;,201342447,&quot;5&quot;,201342448,&quot;1&quot;,201342449,&quot;1&quot;,469777841,&quot;Aptos&quot;,469777842,&quot;&quot;,469777843,&quot;Aptos&quot;,469777844,&quot;Aptos&quot;,201341986,&quot;1&quot;,469769226,&quot;Aptos&quot;,268442635,&quot;24&quot;,335559739,&quot;180&quot;,335559738,&quot;180&quot;,469775450,&quot;First Paragraph&quot;,201340122,&quot;2&quot;,134234082,&quot;true&quot;,134233614,&quot;true&quot;,469778129,&quot;FirstParagraph&quot;,335572020,&quot;1&quot;,469775498,&quot;Body Text&quot;,469778324,&quot;Body Text&quot;]}\" data-ccp-parastyle=\"First Paragraph\">About Zeta:</span>",
+    "descriptionBodyPlain": "About Zeta:\nZeta is a globally recognized next-gen banking technology company. Our modern platforms enable financial institutions and fintechs to launch extensible and compliant banking asset and liab",
+    "hostedUrl": "https://jobs.lever.co/zeta/fe9b2558-10da-4a2c-907f-0dee2a1d76be",
+    "applyUrl": "https://jobs.lever.co/zeta/fe9b2558-10da-4a2c-907f-0dee2a1d76be/apply"
+  }
+]

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { classifyLocationFit, parseLocationText, type LocationFit } from "./location";
+import {
+  classifyLocationFit,
+  countryCodeOf,
+  parseLocationText,
+  withStructuredHints,
+  type LocationFit,
+} from "./location";
 
 const fit = (text: string) => classifyLocationFit(parseLocationText(text));
 
@@ -68,6 +74,31 @@ describe("classifyLocationFit on real location strings", () => {
     ["New York City, Toronto, Chicago, EMEA, or Remote", "unknown"],
   ])("%j -> %s", (text, expected) => {
     expect(fit(text)).toBe(expected);
+  });
+});
+
+describe("withStructuredHints", () => {
+  const hinted = (text: string, countryCode: string | null, workplaceType: "remote" | "onsite" | "hybrid" | null) =>
+    classifyLocationFit(withStructuredHints(parseLocationText(text), { countryCode, workplaceType }));
+
+  it.each<[string, string | null, "remote" | "onsite" | "hybrid" | null, LocationFit]>([
+    ["Jodhpur", "IN", "onsite", "india"], // a town not in the dictionary, placed by the source's country
+    ["tamil nadu", "IN", "onsite", "india"],
+    ["", "IN", null, "india"], // no text at all: the structured country is the location
+    ["East Coast", "US", "remote", "mismatch"], // remote within the source's country
+    ["India", "IN", "remote", "remote_india"],
+    ["Remote", null, "remote", "unknown"], // no country anywhere: still unknown
+    ["Remote, India", "US", "remote", "remote_india"], // the text's explicit scope wins over the hint
+    ["Bengaluru", "XX1", null, "india"], // an invalid hint is ignored
+  ])("%j with country %s and %s -> %s", (text, country, wpt, expected) => {
+    expect(hinted(text, country, wpt)).toBe(expected);
+  });
+
+  it("maps country names from postal addresses", () => {
+    expect(countryCodeOf("India")).toBe("IN");
+    expect(countryCodeOf("United States")).toBe("US");
+    expect(countryCodeOf("Atlantis")).toBeNull();
+    expect(countryCodeOf(null)).toBeNull();
   });
 });
 

@@ -161,8 +161,8 @@ export function createCatalogService(deps: CatalogServiceDeps) {
     async ensureTargets(): Promise<number> {
       let ensured = 0;
       for (const board of await registry.listPollableBoards()) {
+        if (!connectors[board.provider]) continue;
         const config = boardTargetConfig(board.provider, board);
-        if (!config || !connectors[board.provider]) continue;
         await repository.upsertTarget(
           {
             connectorId: board.provider,

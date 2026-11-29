@@ -260,6 +260,41 @@ export function classifyLocationFit(job: ParsedLocations): LocationFit {
   return job.locations.length > 0 && allRecognised ? "mismatch" : "unknown";
 }
 
+/** ISO code for a country name ("India", "United States"), or null if we don't know it. */
+export function countryCodeOf(name: string | null | undefined): string | null {
+  if (!name) return null;
+  const key = name.trim().toLowerCase();
+  if (INDIA_NAMES.has(key)) return "IN";
+  return COUNTRIES[key] ?? null;
+}
+
+/**
+ * Combine text parsing with a source's structured fields (Lever's `country` and `workplaceType`,
+ * Ashby's `isRemote` and postal address). Structured data fills gaps. It never overrides what the text says.
+ * - A structured workplace type is explicit, so it wins.
+ * - A structured country places any location the text couldn't (a small Indian town on an Indian posting is
+ *   still in India). If the text placed nothing, it becomes the location.
+ * - Structured remote plus a structured country, with no scope in the text, means remote within that country.
+ */
+export function withStructuredHints(
+  parsed: ParsedLocations,
+  hints: { countryCode: string | null; workplaceType: WorkplaceType | null },
+): ParsedLocations {
+  const country = hints.countryCode && /^[A-Z]{2}$/.test(hints.countryCode) ? hints.countryCode : null;
+  let locations = parsed.locations;
+  if (country) {
+    locations = locations.map((l) => (l.countryCode === null ? { ...l, countryCode: country } : l));
+    if (!locations.some((l) => l.countryCode !== null)) {
+      locations = [...locations, { raw: country, city: null, region: null, countryCode: country }];
+    }
+  }
+  const workplaceType = hints.workplaceType ?? parsed.workplaceType;
+  const remoteEligibility =
+    parsed.remoteEligibility ??
+    (workplaceType === "remote" && country ? { kind: "countries" as const, countries: [country] } : null);
+  return { locations, workplaceType, remoteEligibility };
+}
+
 function countryOf(place: Place | null): string | null {
   if (!place) return null;
   return place.kind === "india" ? "IN" : place.countryCode;

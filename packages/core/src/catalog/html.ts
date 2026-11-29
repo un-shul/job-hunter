@@ -38,6 +38,11 @@ export function decodeHtmlEntities(text: string): string {
   });
 }
 
+/** For putting plain text (e.g. a Lever list heading) inside HTML we build. */
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 const BLOCK_END = /<\/(p|div|li|h[1-6]|tr|ul|ol|table|blockquote|section|article)\s*>|<br\s*\/?>/gi;
 
 /** Plain text for full-text search and previews. Block boundaries become newlines. */
