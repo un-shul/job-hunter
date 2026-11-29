@@ -1,10 +1,14 @@
 import { loadConfig } from "./config";
+import { registerRegistryController } from "./modules/registry/registry.controller";
+import { createRegistryRepository } from "./modules/registry/registry.repository";
+import { createRegistryService } from "./modules/registry/registry.service";
 import { registerSystemController } from "./modules/system/system.controller";
 import { registerSystemJobs } from "./modules/system/system.jobs";
 import { createSystemRepository } from "./modules/system/system.repository";
 import { createSystemService } from "./modules/system/system.service";
 import { createDb, createPool } from "./platform/db/database";
 import { loadMigrations, runMigrations } from "./platform/db/migrator";
+import { createPoliteHttpClient } from "./platform/http-client/client";
 import { createHttpServer } from "./platform/http/server";
 import { createLogger } from "./platform/logger";
 import { probeQueue, startQueue } from "./platform/queue";
@@ -21,13 +25,17 @@ async function main(): Promise<void> {
   await runMigrations(pool, await loadMigrations(), log);
   const db = createDb(pool);
   const queue = await startQueue({ connectionString: config.databaseUrl, log });
+  // The only way the app talks to job sources: robots.txt, spacing, retries, hard stops (ADR 0005).
+  const http = createPoliteHttpClient({ log });
+  const now = () => new Date();
 
   // Modules: repository -> service -> controller / jobs
   const systemService = createSystemService({
     repository: createSystemRepository(db),
     probeQueue: () => probeQueue(queue),
-    now: () => new Date(),
+    now,
   });
+  const registryService = createRegistryService({ repository: createRegistryRepository(db), http, now });
 
   if (config.workersEnabled) {
     await registerSystemJobs(queue, systemService);
@@ -38,6 +46,7 @@ async function main(): Promise<void> {
     policy: { allowedHosts: config.allowedHosts, allowedOrigins: config.allowedOrigins },
   });
   registerSystemController(app, systemService);
+  registerRegistryController(app, registryService);
 
   // Bind to loopback only (ADR 0007).
   await app.listen({ host: "127.0.0.1", port: config.port });

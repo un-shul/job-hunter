@@ -1,0 +1,200 @@
+import {
+  AtsProviderSchema,
+  BlockedError,
+  BoardOwnershipConflictError,
+  boardProbeUrl,
+  detectFromHtml,
+  detectFromUrl,
+  HttpError,
+  HttpStatusError,
+  isPollable,
+  normalizeCompanyName,
+  parseBoardProbe,
+  type AddCompanyRequest,
+  type AddCompanyResponse,
+  type AtsProvider,
+  type BoardRegistration,
+  type CompanySummary,
+  type DetectedBoard,
+  type HttpPort,
+} from "@jobhunter/core";
+import { ZodError } from "zod";
+import type { BoardRow, CompanyRow, RegistryRepository } from "./registry.repository";
+
+export interface RegistryServiceDeps {
+  repository: RegistryRepository;
+  http: HttpPort;
+  now: () => Date;
+}
+
+/**
+ * Companies and their boards. A board enters the registry only after the provider's live public API
+ * confirms it exists. Detection proposes; verification decides.
+ */
+export function createRegistryService({ repository, http, now }: RegistryServiceDeps) {
+  async function detect(careersUrl: URL): Promise<{ candidates: DetectedBoard[]; pageError: string | null }> {
+    const direct = detectFromUrl(careersUrl);
+    if (direct) {
+      const { provider, boardKey, region } = direct;
+      return { candidates: [{ provider, boardKey, region, evidence: careersUrl.href }], pageError: null };
+    }
+    try {
+      const page = await http.get(careersUrl.href, { accept: "text/html,application/xhtml+xml" });
+      return { candidates: detectFromHtml(new URL(page.url), page.body), pageError: null };
+    } catch (err) {
+      if (err instanceof HttpError) return { candidates: [], pageError: describePageError(err) };
+      throw err;
+    }
+  }
+
+  async function register(company: CompanyRow, candidate: DetectedBoard): Promise<BoardRegistration> {
+    const result = (
+      outcome: BoardRegistration["outcome"],
+      extra: Partial<BoardRegistration> = {},
+    ): BoardRegistration => ({
+      provider: candidate.provider,
+      boardKey: candidate.boardKey,
+      region: candidate.region,
+      evidence: candidate.evidence,
+      jobCount: null,
+      message: null,
+      outcome,
+      ...extra,
+    });
+    const save = (region: BoardRow["region"] = candidate.region) =>
+      repository.upsertBoard({
+        companyId: company.id,
+        provider: candidate.provider,
+        boardKey: candidate.boardKey,
+        region,
+        detectedFrom: candidate.evidence,
+      });
+
+    const existing = await repository.findBoard(candidate.provider, candidate.boardKey, candidate.region);
+    if (existing && existing.company_id !== company.id) {
+      const conflict = new BoardOwnershipConflictError(
+        candidate.provider,
+        candidate.boardKey,
+        existing.company_id,
+        company.id,
+      );
+      return result("owned_by_other_company", { message: conflict.message });
+    }
+
+    if (!isPollable(candidate.provider)) {
+      await save();
+      return result("not_pollable", { message: blindSpotReason(candidate.provider) });
+    }
+
+    // Lever runs separate global and EU instances. A board that 404s globally may live on the EU one.
+    const regions: BoardRow["region"][] =
+      candidate.provider === "lever" && candidate.region === "global" ? ["global", "eu"] : [candidate.region];
+    try {
+      for (const region of regions) {
+        const target = { provider: candidate.provider, boardKey: candidate.boardKey, region };
+        try {
+          const probe = await http.get(boardProbeUrl(target));
+          const { jobCount } = parseBoardProbe(candidate.provider, probe.body);
+          const board = await save(region);
+          await repository.markBoardVerified(board.id, now());
+          return result("verified", { region, jobCount });
+        } catch (err) {
+          if (err instanceof HttpStatusError && err.status === 404) continue; // not in this region
+          throw err;
+        }
+      }
+      return result("not_found", {
+        message: "The provider's public API has no board with this key, so it was not saved",
+      });
+    } catch (err) {
+      if (err instanceof BlockedError) {
+        const board = await save();
+        await repository.setBoardHealth(board.id, "blocked", now());
+        return result("blocked", { message: err.message });
+      }
+      if (err instanceof HttpError || err instanceof ZodError || err instanceof SyntaxError) {
+        await save(); // kept unverified (health "unknown"), so it can be retried later
+        const message = err instanceof HttpError ? err.message : "Unexpected response from the provider's API";
+        return result("unreachable", { message });
+      }
+      throw err; // a programming error: let it surface
+    }
+  }
+
+  return {
+    async addCompany(input: AddCompanyRequest): Promise<AddCompanyResponse> {
+      const careersUrl = new URL(input.careersUrl);
+      const company = await repository.upsertCompany({
+        name: input.name,
+        normalizedName: normalizeCompanyName(input.name),
+        careersUrl: careersUrl.href,
+        ...(input.segment && { segment: input.segment }),
+        ...(input.priority && { priority: input.priority }),
+      });
+
+      const { candidates, pageError } = await detect(careersUrl);
+      const boards: BoardRegistration[] = [];
+      for (const candidate of candidates) {
+        boards.push(await register(company, candidate)); // sequential: one host at a time, politely
+      }
+
+      const summary = (await this.listCompanies()).find((c) => c.id === company.id);
+      if (!summary) throw new Error(`Company ${company.id} vanished while being added`);
+      // Seen live: Atlan, Swiggy and Stripe load their job links with JavaScript, which we deliberately don't run.
+      const hint =
+        candidates.length === 0 && pageError === null
+          ? "No ATS board was found in this page's HTML. Many careers pages load jobs with JavaScript, which we don't run. Paste a link to one of the company's job postings, or its ATS board, instead."
+          : null;
+      return { company: summary, boards, pageError, hint };
+    },
+
+    async listCompanies(): Promise<CompanySummary[]> {
+      const rows = await repository.listCompaniesWithBoards();
+      return rows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        careersUrl: c.careers_url,
+        segment: c.segment,
+        priority: c.priority,
+        boards: c.boards.map((b) => {
+          const provider = AtsProviderSchema.parse(b.provider);
+          return {
+            provider,
+            boardKey: b.board_key,
+            region: b.region,
+            health: b.health,
+            verifiedAt: b.verified_at?.toISOString() ?? null,
+            pollable: isPollable(provider),
+          };
+        }),
+      }));
+    },
+  };
+}
+
+export type RegistryService = ReturnType<typeof createRegistryService>;
+
+function describePageError(err: HttpError): string {
+  if (err instanceof BlockedError) {
+    const why =
+      err.reason === "robots"
+        ? "disallows automated access in robots.txt"
+        : err.reason === "challenge"
+          ? "is behind a bot challenge"
+          : `refused the request${err.status ? ` (HTTP ${err.status})` : ""}`;
+    return `The careers page ${why}. Paste the ATS board URL or a single job URL instead.`;
+  }
+  if (err instanceof HttpStatusError) return `The careers page returned HTTP ${err.status}.`;
+  return `The careers page couldn't be fetched right now: ${err.message}`;
+}
+
+function blindSpotReason(provider: AtsProvider): string {
+  switch (provider) {
+    case "smartrecruiters":
+      return "SmartRecruiters' API host disallows automated access in robots.txt, so we don't poll it (ADR 0005).";
+    case "workday":
+      return "Workday has no official public job API. Support via published sitemaps is planned for Phase 5.";
+    default:
+      return "There's no public job feed we can use for this provider yet. It's tracked as a known blind spot.";
+  }
+}

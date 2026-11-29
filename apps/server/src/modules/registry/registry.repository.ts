@@ -60,6 +60,16 @@ export function createRegistryRepository(db: Db) {
       return companies.map((c) => ({ ...c, boards: boards.filter((b) => b.company_id === c.id) }));
     },
 
+    async findBoard(provider: string, boardKey: string, region: BoardRow["region"]): Promise<BoardRow | undefined> {
+      return db
+        .selectFrom("ats_board")
+        .selectAll()
+        .where("provider", "=", provider)
+        .where("board_key", "=", boardKey)
+        .where("region", "=", region)
+        .executeTakeFirst();
+    },
+
     /** Idempotent. Throws BoardOwnershipConflictError if the board is already registered to another company. */
     async upsertBoard(input: BoardInput): Promise<BoardRow> {
       const inserted = await db

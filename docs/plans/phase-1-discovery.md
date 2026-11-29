@@ -54,6 +54,9 @@ Each step is one reviewable change. It must leave `npm run check` green and add 
 |---|---|---|
 | 1.1 | ✅ done | Per-host *spacing* (minimum interval, or Crawl-delay if longer) instead of a token bucket. They're equivalent at 1 request/second, and spacing is simpler. **Conditional GETs are deferred:** content hashing already avoids rewriting unchanged jobs, and caching bodies in memory costs RAM. Greenhouse does send a weak `ETag`, so this is an easy optimisation later. Live smoke test: Razorpay's board returned 23 jobs, and `/embed/` was correctly refused by Greenhouse's robots.txt. |
 
+| 1.2 | ✅ done | Integer IDs (pg returns bigint as a string). jsonb arrays are written as JSON strings. A board with no poll target counts as a blind spot. Migration applied to the dev database. |
+| 1.3 | ✅ done | Detection is pure and table-tested on real URL shapes. Verification follows the live behaviour checked on 2026-11-29: all three APIs return 404 for an unknown board, and Lever falls back to its EU instance. **Live finding:** Razorpay's careers page gave up its Greenhouse board, but Atlan, Swiggy and Stripe load their job links with JavaScript, so static HTML shows no board. The API now returns a hint to paste a job or board link instead. **Consequences:** the seed list (1.7) uses board URLs. Name-based board *suggestions* that you confirm (for example "an Ashby board `atlan` exists — is this the company?") go to Phase 3, where lead resolution needs the same thing. |
+
 ## Decisions in this plan
 
 - **User-Agent:** a generic, descriptive name such as `JobHunterPersonal/0.1 (single-user job search; respects robots.txt)`. It contains **no personal details**: no name, email or GitHub URL.
