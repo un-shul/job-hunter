@@ -54,6 +54,9 @@ async function main(): Promise<void> {
     log,
   });
 
+  // Level and role tags made by older rules are refreshed from stored data before anything reads them.
+  await catalogService.retag();
+
   if (config.workersEnabled) {
     await registerSystemJobs(queue, systemService);
     await registerCatalogJobs(queue, catalogService, log);

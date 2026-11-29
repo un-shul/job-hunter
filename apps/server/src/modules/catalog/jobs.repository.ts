@@ -1,4 +1,4 @@
-import { ENGINEERING_TITLE_PATTERN_PG, type JobListQuery } from "@jobhunter/core";
+import { LEVEL_FITS, LocationFitSchema, ROLE_FAMILIES, type JobListQuery } from "@jobhunter/core";
 import { sql } from "kysely";
 import type { Db } from "../../platform/db/database";
 
@@ -10,16 +10,40 @@ export interface SourceRef {
   attribution: { label: string; href: string } | null;
 }
 
+type Facet = "fit" | "level" | "role";
+
 export function createJobsRepository(db: Db) {
-  /** Filters shared by the list and its counts. Each count leaves out the one filter it explains. */
-  function filtered(q: JobListQuery, since: Date | null, apply: { fit: boolean; roles: boolean }) {
+  /** Filters shared by the list and its counts. A facet's counts leave out that facet's own filter. */
+  function filtered(q: JobListQuery, since: Date | null, except: Facet | null = null) {
     let query = db.selectFrom("job_posting as p").where("p.status", "=", "open");
-    if (apply.fit) query = query.where("p.location_fit", "in", q.fit);
+    if (except !== "fit") query = query.where("p.location_fit", "in", q.fit);
+    if (except !== "level") query = query.where("p.level_fit", "in", q.level);
+    if (except !== "role") query = query.where("p.role_family", "in", q.role);
     if (q.view === "new" && since) query = query.where("p.first_seen_at", ">", since);
     if (q.q) query = query.where(sql<boolean>`p.search_tsv @@ websearch_to_tsquery('english', ${q.q})`);
     if (q.companyId) query = query.where("p.company_id", "=", q.companyId);
-    if (apply.roles && q.engineeringOnly) query = query.where(sql<boolean>`p.title ~* ${ENGINEERING_TITLE_PATTERN_PG}`);
     return query;
+  }
+
+  /** Counts per value of one facet column, for every value in `keys` (zero when absent). */
+  async function countBy<K extends string>(
+    q: JobListQuery,
+    since: Date | null,
+    facet: Facet,
+    column: "location_fit" | "level_fit" | "role_family",
+    keys: readonly K[],
+  ): Promise<Record<K, number>> {
+    const value = sql.ref(`p.${column}`);
+    const rows = await filtered(q, since, facet)
+      .select([sql<string>`${value}`.as("value"), (eb) => eb.fn.countAll<string>().as("n")])
+      .groupBy(value)
+      .execute();
+    const counts = Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
+    for (const r of rows) {
+      const key = keys.find((k) => k === r.value); // the columns are CHECK-constrained to these values
+      if (key) counts[key] = Number(r.n);
+    }
+    return counts;
   }
 
   const activeSources = sql<SourceRef[]>`(
@@ -32,7 +56,7 @@ export function createJobsRepository(db: Db) {
 
   return {
     async listJobs(q: JobListQuery, since: Date | null) {
-      const base = filtered(q, since, { fit: true, roles: true });
+      const base = filtered(q, since);
       const rows = await base
         .select([
           "p.id",
@@ -43,6 +67,9 @@ export function createJobsRepository(db: Db) {
           "p.workplace_type",
           "p.remote_eligibility",
           "p.location_fit",
+          "p.level_fit",
+          "p.level_reason",
+          "p.role_family",
           "p.first_seen_at",
           "p.posted_at",
           "p.apply_url",
@@ -55,22 +82,16 @@ export function createJobsRepository(db: Db) {
         .offset(q.offset)
         .execute();
 
-      const count = (qb: ReturnType<typeof filtered>) =>
-        qb
+      const [total, fitCounts, levelCounts, roleCounts] = await Promise.all([
+        base
           .select((eb) => eb.fn.countAll<string>().as("n"))
           .executeTakeFirstOrThrow()
-          .then((r) => Number(r.n));
-      const [total, totalAllRoles, fitRows] = await Promise.all([
-        count(base),
-        count(filtered(q, since, { fit: true, roles: false })),
-        filtered(q, since, { fit: false, roles: true })
-          .select(["p.location_fit", (eb) => eb.fn.countAll<string>().as("n")])
-          .groupBy("p.location_fit")
-          .execute(),
+          .then((r) => Number(r.n)),
+        countBy(q, since, "fit", "location_fit", LocationFitSchema.options),
+        countBy(q, since, "level", "level_fit", LEVEL_FITS),
+        countBy(q, since, "role", "role_family", ROLE_FAMILIES),
       ]);
-      const fitCounts = { india: 0, remote_india: 0, unknown: 0, mismatch: 0 };
-      for (const r of fitRows) fitCounts[r.location_fit] = Number(r.n);
-      return { rows, total, totalAllRoles, fitCounts };
+      return { rows, total, fitCounts, levelCounts, roleCounts };
     },
 
     async getJob(id: number) {

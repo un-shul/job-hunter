@@ -1,4 +1,11 @@
-import { JobDetailSchema, JobListResponseSchema, SourcesResponseSchema, VisitResponseSchema } from "@jobhunter/core";
+import {
+  JOB_TAG_RULES_VERSION,
+  JobDetailSchema,
+  JobListResponseSchema,
+  SourcesResponseSchema,
+  tagJob,
+  VisitResponseSchema,
+} from "@jobhunter/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHttpServer, type HttpServer } from "../../platform/http/server";
 import { createTestSchema, silentLogger, type TestSchema } from "../../test-support/database";
@@ -14,7 +21,12 @@ const ORIGIN = "http://127.0.0.1:4870";
 const hours = (n: number) => new Date(T0.getTime() + n * 3_600_000);
 
 let n = 0;
-const posting = (over: Partial<PostingInput>): PostingInput => ({
+/** Tags come from the real rules, as at ingest, unless a test overrides them. */
+const posting = (over: Partial<PostingInput>): PostingInput => {
+  const job = { ...defaults(), ...over };
+  return { ...job, tags: over.tags ?? { ...tagJob(job), rulesVersion: JOB_TAG_RULES_VERSION } };
+};
+const defaults = (): Omit<PostingInput, "tags"> => ({
   companyId: null,
   companyName: "Acme",
   title: "Software Engineer I",
@@ -34,7 +46,6 @@ const posting = (over: Partial<PostingInput>): PostingInput => ({
   ats: { provider: "lever", boardKey: "acme", jobId: String(n) },
   isLead: false,
   contentHash: `h${n}`,
-  ...over,
 });
 
 describe("jobs API (read side, against Postgres)", () => {
@@ -133,13 +144,16 @@ describe("jobs API (read side, against Postgres)", () => {
     );
     await add(
       posting({
-        title: "Staff Engineer",
+        title: "Backend Engineer, Payments",
         locationFit: "mismatch",
         locations: [{ raw: "San Francisco", city: "San Francisco", region: null, countryCode: "US" }],
       }),
       hours(-1),
     );
     await add(posting({ title: "Account Executive" }), hours(-1));
+    await add(posting({ title: "Senior Backend Engineer" }), hours(-3));
+    await add(posting({ title: "Software Engineer Intern" }), hours(-3));
+    await add(posting({ title: "Technical Support Engineer" }), hours(-3));
     await add(
       posting({
         title: "Frontend Engineer",
@@ -181,12 +195,26 @@ describe("jobs API (read side, against Postgres)", () => {
     expect(titles(r)).toEqual(["Frontend Engineer", "SDE-1 (Remote)", "Backend Developer", "Software Engineer I"]);
     expect(r.fitCounts).toEqual({ india: 1, remote_india: 2, unknown: 1, mismatch: 1 }); // the mismatch is visible as a count
     expect(r.total).toBe(4);
-    expect(r.totalAllRoles).toBe(5); // "Account Executive" is hidden by the visible engineering toggle
   });
 
-  it("shows every role when the engineering toggle is off, and mismatches when asked", async () => {
-    expect(titles(await list("?engineeringOnly=false"))).toContain("Account Executive");
-    expect(titles(await list("?fit=mismatch"))).toEqual(["Staff Engineer"]);
+  it("by default shows SDE-1, stretch and unstated software roles, and counts what each filter hides", async () => {
+    const r = await list();
+    // Each facet's counts apply every other filter: these are the software jobs in the default locations.
+    expect(r.levelCounts).toEqual({ fits: 2, stretch: 0, unstated: 2, senior: 1, intern: 1 });
+    // ...and these are the default-level jobs in the default locations.
+    expect(r.roleCounts).toEqual({ software: 4, adjacent: 1, other: 1 });
+  });
+
+  it("shows senior roles, internships, other roles and mismatches when asked", async () => {
+    expect(titles(await list("?level=senior"))).toEqual(["Senior Backend Engineer"]);
+    expect(titles(await list("?level=intern"))).toEqual(["Software Engineer Intern"]);
+    expect(titles(await list("?role=adjacent,other"))).toEqual(["Account Executive", "Technical Support Engineer"]);
+    expect(titles(await list("?fit=mismatch"))).toEqual(["Backend Engineer, Payments"]);
+  });
+
+  it("explains each job's level", async () => {
+    const sde1 = (await list()).jobs.find((j) => j.title === "SDE-1 (Remote)");
+    expect(sde1).toMatchObject({ levelFit: "fits", levelReason: 'Title says "SDE-1"', roleFamily: "software" });
   });
 
   it("searches title, company and description", async () => {
@@ -232,8 +260,10 @@ describe("jobs API (read side, against Postgres)", () => {
   });
 
   it("rejects a malformed query instead of guessing", async () => {
-    const res = await app.inject({ method: "GET", url: "/api/jobs?fit=everywhere", headers: { host: HOST } });
-    expect(res.statusCode).toBe(400);
+    for (const qs of ["fit=everywhere", "level=expert", "role=", "role=software,chef"]) {
+      const res = await app.inject({ method: "GET", url: `/api/jobs?${qs}`, headers: { host: HOST } });
+      expect(res.statusCode, qs).toBe(400);
+    }
   });
 
   it("keeps 'new since your last visit' stable within a visit and moves it on the next one", async () => {
@@ -262,7 +292,7 @@ describe("jobs API (read side, against Postgres)", () => {
     const res = await app.inject({ method: "GET", url: "/api/sources", headers: { host: HOST } });
     const s = SourcesResponseSchema.parse(res.json());
     expect(s.sources.map((x) => [x.label, x.health, x.stale, x.openJobs])).toEqual([
-      ["Acme · lever", "ok", false, 5],
+      ["Acme · lever", "ok", false, 8],
       ["Himalayas · x", "ok", true, 1], // last success 48 h ago
     ]);
     expect(s.blindSpots.map((b) => [b.companyName, b.provider])).toEqual([

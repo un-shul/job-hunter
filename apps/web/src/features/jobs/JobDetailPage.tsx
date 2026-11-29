@@ -1,9 +1,9 @@
 import { JobDetailSchema } from "@jobhunter/core";
 import { useQuery } from "@tanstack/react-query";
 import { getJson } from "../../api/client";
-import { timeAgo } from "../../format";
+import { ROLE_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
-import { FitBadge } from "./FitBadge";
+import { FitBadge, LevelBadge } from "./FitBadge";
 
 export function JobDetailPage({ id }: { id: number }) {
   const job = useQuery({
@@ -30,6 +30,12 @@ export function JobDetailPage({ id }: { id: number }) {
       </p>
 
       <dl className="facts">
+        <dt>Level</dt>
+        <dd>
+          <LevelBadge level={j.levelFit} reason={j.levelReason} /> <span className="muted">{j.levelReason}</span>
+        </dd>
+        <dt>Role</dt>
+        <dd>{ROLE_LABELS[j.roleFamily]}</dd>
         <dt>First seen</dt>
         <dd>{timeAgo(j.firstSeenAt)}</dd>
         {j.postedAt && (

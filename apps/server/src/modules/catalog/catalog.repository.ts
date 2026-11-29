@@ -2,6 +2,7 @@ import type {
   AtsJobRef,
   Compensation,
   EmploymentType,
+  JobTags,
   LocationFit,
   NormalizedLocation,
   RemoteEligibility,
@@ -54,6 +55,8 @@ export interface PostingInput {
   employmentType: EmploymentType | null;
   compensation: Compensation | null;
   locationFit: LocationFit;
+  /** Level and role, with the rules version that made them (core JOB_TAG_RULES_VERSION). */
+  tags: JobTags & { rulesVersion: number };
   postedAt: Date | null;
   expiresAt: Date | null;
   applyUrl: string;
@@ -257,6 +260,10 @@ export function createCatalogRepository(db: Db) {
         employment_type: input.employmentType,
         compensation: input.compensation ? JSON.stringify(input.compensation) : null,
         location_fit: input.locationFit,
+        level_fit: input.tags.levelFit,
+        level_reason: input.tags.levelReason,
+        role_family: input.tags.roleFamily,
+        tag_rules_version: input.tags.rulesVersion,
         posted_at: input.postedAt,
         expires_at: input.expiresAt,
         apply_url: input.applyUrl,
@@ -291,6 +298,33 @@ export function createCatalogRepository(db: Db) {
               .executeTakeFirstOrThrow()
           : await insert.returning(returning).executeTakeFirstOrThrow();
       return { id: row.id, inserted: row.inserted };
+    },
+
+    /** Postings tagged by an older rules version, in id order, one batch at a time. */
+    async listPostingsToRetag(rulesVersion: number, afterId: number, limit: number) {
+      return db
+        .selectFrom("job_posting")
+        .select(["id", "title", "description_text", "employment_type"])
+        .where("tag_rules_version", "<", rulesVersion)
+        .where("id", ">", afterId)
+        .orderBy("id")
+        .limit(limit)
+        .execute();
+    },
+
+    /** One statement per batch. Re-tagging isn't a content change, so updated_at is left alone. */
+    async setPostingTags(rows: { id: number; tags: JobTags }[], rulesVersion: number): Promise<void> {
+      if (rows.length === 0) return;
+      const values = sql.join(
+        rows.map((r) => sql`(${r.id}::int, ${r.tags.levelFit}, ${r.tags.levelReason}, ${r.tags.roleFamily})`),
+      );
+      await sql`
+        UPDATE job_posting AS p
+        SET level_fit = v.level_fit, level_reason = v.level_reason, role_family = v.role_family,
+            tag_rules_version = ${rulesVersion}
+        FROM (VALUES ${values}) AS v(id, level_fit, level_reason, role_family)
+        WHERE p.id = v.id
+      `.execute(db);
     },
 
     async upsertListing(input: ListingInput, at: Date): Promise<void> {

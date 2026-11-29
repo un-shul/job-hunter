@@ -25,3 +25,17 @@ export const FIT_LABELS = {
   unknown: "Location unclear",
   mismatch: "Not India-compatible",
 } as const;
+
+export const LEVEL_LABELS = {
+  fits: "Fits SDE-1",
+  stretch: "Stretch (SDE-2)",
+  unstated: "Level not stated",
+  senior: "Senior+",
+  intern: "Internships",
+} as const;
+
+export const ROLE_LABELS = {
+  software: "Software engineering",
+  adjacent: "Support, sales & solutions",
+  other: "Other roles",
+} as const;

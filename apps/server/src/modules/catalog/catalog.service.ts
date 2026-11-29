@@ -4,10 +4,12 @@ import {
   classifyLocationFit,
   HttpStatusError,
   htmlToText,
+  JOB_TAG_RULES_VERSION,
   nextRunAt,
   NormalizedJobSchema,
   normalizeTitle,
   stableStringify,
+  tagJob,
   TransientHttpError,
   type HttpPort,
   type JobSourceConnector,
@@ -98,19 +100,24 @@ export function createCatalogService(deps: CatalogServiceDeps) {
     const descriptionHtml = job.descriptionHtml ? sanitizeJobHtml(job.descriptionHtml) : null;
     // Identity, strongest first: the employer's ATS reference, else the canonical URL, else the listing itself.
     const canonicalUrl = job.ats ? null : canonicalizeUrl(job.applyUrl);
+    const descriptionText = descriptionHtml ? htmlToText(descriptionHtml) : null;
     const posting: PostingInput = {
       companyId: resolved?.companyId ?? null,
       companyName: resolved?.companyName ?? job.companyName,
       title: job.title,
       normalizedTitle: normalizeTitle(job.title),
       descriptionHtml,
-      descriptionText: descriptionHtml ? htmlToText(descriptionHtml) : null,
+      descriptionText,
       locations: job.locations,
       workplaceType: job.workplaceType,
       remoteEligibility: job.remoteEligibility,
       employmentType: job.employmentType,
       compensation: job.compensation,
       locationFit: classifyLocationFit(job),
+      tags: {
+        ...tagJob({ title: job.title, descriptionText, employmentType: job.employmentType }),
+        rulesVersion: JOB_TAG_RULES_VERSION,
+      },
       postedAt: job.postedAt,
       expiresAt: job.expiresAt,
       applyUrl: job.applyUrl,
@@ -211,6 +218,30 @@ export function createCatalogService(deps: CatalogServiceDeps) {
       const closed = await repository.closeExpired(at);
       if (purged || closed) log.info({ purged, closed }, "expired postings handled");
       return { purged, closed };
+    },
+
+    /**
+     * On start-up: re-tags every stored job whose level and role tags came from an older rules version,
+     * from its stored title and description. Batched, so ten thousand jobs take a couple of seconds.
+     */
+    async retag(batchSize = 500): Promise<number> {
+      let retagged = 0;
+      let afterId = 0;
+      for (;;) {
+        const rows = await repository.listPostingsToRetag(JOB_TAG_RULES_VERSION, afterId, batchSize);
+        if (rows.length === 0) break;
+        await repository.setPostingTags(
+          rows.map((r) => ({
+            id: r.id,
+            tags: tagJob({ title: r.title, descriptionText: r.description_text, employmentType: r.employment_type }),
+          })),
+          JOB_TAG_RULES_VERSION,
+        );
+        retagged += rows.length;
+        afterId = rows[rows.length - 1]!.id;
+      }
+      if (retagged) log.info({ retagged, rulesVersion: JOB_TAG_RULES_VERSION }, "jobs re-tagged");
+      return retagged;
     },
 
     async dueTargetIds(limit = 50): Promise<number[]> {

@@ -178,9 +178,8 @@ input:not([type]) {
 
 .filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
-  align-items: center;
   margin: 12px 0;
 }
 
@@ -315,6 +314,41 @@ input:not([type]) {
 .closed {
   background: var(--bad-soft);
   color: var(--bad);
+}
+
+.level-fits {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.level-stretch {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.level-senior {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* level-unstated, level-intern and role-other use the neutral badge colours */
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.filter-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-width: 4.5rem;
+}
+
+.reason {
+  font-style: italic;
 }
 
 /* Job detail */

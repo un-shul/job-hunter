@@ -121,6 +121,11 @@ export interface JobPostingTable {
   employment_type: "full_time" | "part_time" | "contract" | "internship" | "temporary" | null;
   compensation: JSONColumnType<Record<string, unknown> | null, string | null, string | null>;
   location_fit: ColumnType<LocationFit, LocationFit | undefined, LocationFit>;
+  level_fit: ColumnType<LevelFit, LevelFit | undefined, LevelFit>;
+  level_reason: ColumnType<string, string | undefined, string>;
+  role_family: ColumnType<RoleFamily, RoleFamily | undefined, RoleFamily>;
+  /** Which version of the tag rules (core JOB_TAG_RULES_VERSION) made level_fit, level_reason and role_family. */
+  tag_rules_version: ColumnType<number, number | undefined, number>;
   posted_at: Date | null;
   expires_at: Date | null;
   apply_url: string;
@@ -140,6 +145,8 @@ export interface JobPostingTable {
   updated_at: CreatedAt;
 }
 export type LocationFit = "india" | "remote_india" | "unknown" | "mismatch";
+export type LevelFit = "fits" | "stretch" | "unstated" | "senior" | "intern";
+export type RoleFamily = "software" | "adjacent" | "other";
 
 export interface JobPostingSourceTable {
   id: Generated<number>;

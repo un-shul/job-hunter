@@ -304,7 +304,7 @@ The policy is conservative. **Showing a duplicate is better than hiding a job.**
 **Each preference rule is either `hard` or `soft`:**
 - Exclusions are hard.
 - Location is hard only when the mismatch is *certain*.
-- Seniority, years and pay are soft by default: they lower the score instead of filtering.
+- Seniority, years and pay are soft by default: they lower the score instead of filtering. **Amended by [ADR 0009](adr/0009-level-and-role-filters.md):** level is a default filter, visible as counts and one click away. Senior+ and internships are hidden by default; jobs with no stated level are shown.
 
 You can change any of these.
 
@@ -737,8 +737,9 @@ Google's new [Workspace AI Tools Addendum](https://workspace.google.com/terms/ai
 | Tooling: npm workspaces, TypeScript 6.0, Kysely with our own SQL migrator, tsx, Vitest, ESLint, Prettier | [0006](adr/0006-tooling.md) |
 | Localhost security: loopback only, Host allow-list, Origin and JSON checks, no CORS | [0007](adr/0007-localhost-security.md) |
 | Layered architecture inside feature modules (controller, service, repository, domain) | [0008](adr/0008-layered-architecture.md) |
+| Level (fits SDE-1, stretch, not stated, senior, internship) and role are visible default filters with counts. This amends 0004's "seniority is soft". | [0009](adr/0009-level-and-role-filters.md) |
 
-**Still needed from you (Phase 1):** your must-have target companies. I'll draft a starter seed list from the 32 researched employers for you to edit.
+**Seed list:** done in Phase 1.7. 115 companies, 63 of them polled. Add your own from the Companies page, or edit `apps/server/seed/companies.json`.
 
 ---
 

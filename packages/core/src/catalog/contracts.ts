@@ -1,36 +1,39 @@
 import { z } from "zod";
 import { CompensationSchema, NormalizedLocationSchema, RemoteEligibilitySchema } from "./job";
+import { LEVEL_FITS } from "./level";
+import { ROLE_FAMILIES } from "./roles";
 
 /** API contracts for jobs, visits and sources. Shared by the server (validation) and the UI. */
 
 export const LocationFitSchema = z.enum(["india", "remote_india", "unknown", "mismatch"]);
+export const LevelFitSchema = z.enum(LEVEL_FITS);
+export const RoleFamilySchema = z.enum(ROLE_FAMILIES);
 
 /** Recall first (ADR 0004): by default, show everything except certain mismatches. */
 export const DEFAULT_FITS = ["india", "remote_india", "unknown"] as const;
+/** SDE-1 and SDE-2-stretch roles, plus every job that doesn't state a level. Senior and intern are one click away. */
+export const DEFAULT_LEVELS = ["fits", "stretch", "unstated"] as const;
+export const DEFAULT_ROLES = ["software"] as const;
 
 /** "india,unknown" -> ["india", "unknown"], as query strings carry it. */
-const FitListSchema = z
-  .string()
-  .transform((s) =>
-    s
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean),
-  )
-  .pipe(z.array(LocationFitSchema).min(1));
+const splitCsv = (s: string) =>
+  s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+const FitListSchema = z.string().transform(splitCsv).pipe(z.array(LocationFitSchema).min(1));
+const LevelListSchema = z.string().transform(splitCsv).pipe(z.array(LevelFitSchema).min(1));
+const RoleListSchema = z.string().transform(splitCsv).pipe(z.array(RoleFamilySchema).min(1));
 
 export const JobListQuerySchema = z.object({
   /** "new": first seen after `since`. "all": every open job. */
   view: z.enum(["new", "all"]).default("all"),
   since: z.iso.datetime().optional(),
   fit: FitListSchema.default([...DEFAULT_FITS]),
+  level: LevelListSchema.default([...DEFAULT_LEVELS]),
+  role: RoleListSchema.default([...DEFAULT_ROLES]),
   q: z.string().trim().max(200).optional(),
   companyId: z.coerce.number().int().positive().optional(),
-  /** A visible, user-controlled title filter. Off means every role. */
-  engineeringOnly: z
-    .enum(["true", "false"])
-    .default("true")
-    .transform((v) => v === "true"),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -49,6 +52,10 @@ export const JobSummarySchema = z.object({
   companyId: z.number().int().nullable(),
   locationLabel: z.string(),
   locationFit: LocationFitSchema,
+  levelFit: LevelFitSchema,
+  /** Why the level was chosen, shown as is: 'Title says "SDE II"', 'Asks for "5+ years"'. */
+  levelReason: z.string(),
+  roleFamily: RoleFamilySchema,
   workplaceType: z.enum(["onsite", "hybrid", "remote"]).nullable(),
   firstSeenAt: z.iso.datetime(),
   postedAt: z.iso.datetime().nullable(),
@@ -61,10 +68,13 @@ export const JobListResponseSchema = z.object({
   jobs: z.array(JobSummarySchema),
   /** Matching jobs for the current filters, before pagination. */
   total: z.number().int(),
-  /** The same filters without the engineering-only toggle, so the UI can say "showing X of Y". */
-  totalAllRoles: z.number().int(),
-  /** Counts per location fit for the current search, so hidden mismatches are visible, never silent. */
+  /**
+   * Counts per value of each filter, with every *other* filter applied, so whatever a filter hides is a
+   * visible count, never silent (ADR 0004).
+   */
   fitCounts: z.record(LocationFitSchema, z.number().int()),
+  levelCounts: z.record(LevelFitSchema, z.number().int()),
+  roleCounts: z.record(RoleFamilySchema, z.number().int()),
 });
 export type JobListResponse = z.infer<typeof JobListResponseSchema>;
 

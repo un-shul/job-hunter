@@ -40,6 +40,9 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
     workplace_type: JobSummary["workplaceType"];
     remote_eligibility: unknown;
     location_fit: JobSummary["locationFit"];
+    level_fit: JobSummary["levelFit"];
+    level_reason: string;
+    role_family: JobSummary["roleFamily"];
     first_seen_at: Date;
     posted_at: Date | null;
     apply_url: string;
@@ -56,6 +59,9 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
         EligibilityJson.parse(row.remote_eligibility),
       ),
       locationFit: row.location_fit,
+      levelFit: row.level_fit,
+      levelReason: row.level_reason,
+      roleFamily: row.role_family,
       workplaceType: row.workplace_type,
       firstSeenAt: row.first_seen_at.toISOString(),
       postedAt: iso(row.posted_at),
@@ -83,8 +89,8 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
 
     async listJobs(query: JobListQuery): Promise<JobListResponse> {
       const since = query.since ? new Date(query.since) : null;
-      const { rows, total, totalAllRoles, fitCounts } = await repository.listJobs(query, since);
-      return { jobs: rows.map(summary), total, totalAllRoles, fitCounts };
+      const { rows, ...counts } = await repository.listJobs(query, since);
+      return { jobs: rows.map(summary), ...counts };
     },
 
     async getJob(id: number): Promise<JobDetail | null> {

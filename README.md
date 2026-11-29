@@ -6,7 +6,7 @@ A personal, local-first job-search tool. It finds every relevant newly posted so
 - Decisions: [docs/adr/](docs/adr/)
 - Source research, with links and what couldn't be verified: [docs/research/](docs/research/)
 
-**Status:** Phase 1 (discovery) is done: Greenhouse, Lever, Ashby and Himalayas are polled on a schedule, and the jobs UI is live. Phase 2 (search profile and ranking) is next. Progress and decisions: [docs/plans/phase-1-discovery.md](docs/plans/phase-1-discovery.md).
+**Status:** Phase 1 (discovery) is done: 63 company boards on Greenhouse, Lever and Ashby, plus Himalayas, are polled on a schedule. Phase 2 has started. Every job is tagged by level (fits SDE-1, stretch, not stated, senior, internship) and by role, and the jobs list filters on both. Progress and decisions: [phase 1](docs/plans/phase-1-discovery.md), [phase 2](docs/plans/phase-2-search-and-ranking.md).
 
 ## Setup (macOS)
 
@@ -29,7 +29,7 @@ npm start
 
 Open **http://127.0.0.1:4870**. Polling runs while the app is running. It catches up when you start it again after your Mac has been asleep or the app was closed.
 
-- **Jobs** opens on *New since your last visit*. Filters show what they hide: mismatched locations and non-engineering roles are counts you can click, never silently dropped.
+- **Jobs** opens on *New since your last visit*, filtered to SDE-1-level software jobs in India or remote-open-to-India. Each job says why it got its level ('Title says "SDE II"', 'Asks for "3–6 years"'). Filters show what they hide: senior roles, internships, other roles and mismatched locations are counts you can click, never silently dropped.
 - **Companies:** add any company by pasting its careers page, ATS board or a job link.
 - **Sources:** when every board and feed last answered, what failed, and known blind spots.
 

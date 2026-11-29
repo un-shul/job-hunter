@@ -1,4 +1,4 @@
-import { BlockedError, TransientHttpError } from "@jobhunter/core";
+import { BlockedError, JOB_TAG_RULES_VERSION, TransientHttpError } from "@jobhunter/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestSchema, silentLogger, type TestSchema } from "../../test-support/database";
 import { createFakeHttp, type FakeRoute } from "../../test-support/fake-http";
@@ -128,10 +128,16 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
       ats_job_id: "1",
       description_html: "<p>Join us</p>", // the handler and script are gone
       description_text: "Join us",
+      level_fit: "fits",
+      level_reason: 'Title says "Engineer I"',
+      role_family: "software",
+      tag_rules_version: JOB_TAG_RULES_VERSION,
       first_seen_at: clock,
     });
     expect(remote?.location_fit).toBe("remote_india");
+    expect(remote?.level_fit).toBe("unstated");
     expect(us?.location_fit).toBe("mismatch");
+    expect(us?.level_fit).toBe("senior");
 
     expect(await target()).toMatchObject({ health: "ok", consecutive_failures: 0, last_ok_at: clock });
     expect((await target()).next_run_at.getTime() - clock.getTime()).toBe(120 * 60_000);
@@ -260,5 +266,20 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
       "succeeded", // recovered
       "failed", // 404
     ]);
+  });
+
+  it("re-tags jobs whose tags came from older rules, from stored data, in batches", async () => {
+    await schema.db
+      .updateTable("job_posting")
+      .set({ level_fit: "intern", level_reason: "stale", role_family: "other", tag_rules_version: 0 })
+      .execute();
+    expect(await service.retag(2)).toBe(3); // 3 jobs, 2 per batch
+    const tags = (await postings()).map((p) => [p.title, p.level_fit, p.role_family, p.tag_rules_version]);
+    expect(tags).toEqual([
+      ["Software Engineer I (Backend)", "fits", "software", JOB_TAG_RULES_VERSION],
+      ["Backend Engineer", "unstated", "software", JOB_TAG_RULES_VERSION],
+      ["Staff Engineer", "senior", "software", JOB_TAG_RULES_VERSION],
+    ]);
+    expect(await service.retag()).toBe(0); // nothing left to do
   });
 });

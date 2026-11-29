@@ -1,20 +1,35 @@
 import {
   DEFAULT_FITS,
+  DEFAULT_LEVELS,
+  DEFAULT_ROLES,
   JobListResponseSchema,
+  LEVEL_FITS,
+  LocationFitSchema,
+  ROLE_FAMILIES,
   VisitResponseSchema,
-  type JobListResponse,
   type JobSummary,
 } from "@jobhunter/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "../../api/client";
-import { FIT_LABELS, timeAgo } from "../../format";
+import { FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
-import { FitBadge } from "./FitBadge";
+import { FitBadge, LevelBadge, RoleBadge } from "./FitBadge";
 
-type Fit = JobSummary["locationFit"];
-const ALL_FITS: Fit[] = ["india", "remote_india", "unknown", "mismatch"];
 const PAGE = 50;
+
+/** A set of chosen filter values that can never become empty: unticking the last one is ignored. */
+function useChoices<K extends string>(initial: readonly K[]) {
+  const [chosen, setChosen] = useState<Set<K>>(() => new Set(initial));
+  const toggle = (value: K) =>
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      return next.size ? next : prev;
+    });
+  return [chosen, toggle] as const;
+}
 
 export function JobsPage() {
   // Opening the page starts a visit. "New" means first seen since the previous visit.
@@ -25,8 +40,9 @@ export function JobsPage() {
   });
 
   const [view, setView] = useState<"new" | "all">("new");
-  const [fits, setFits] = useState<Set<Fit>>(new Set(DEFAULT_FITS));
-  const [engineeringOnly, setEngineeringOnly] = useState(true);
+  const [fits, toggleFit] = useChoices<JobSummary["locationFit"]>(DEFAULT_FITS);
+  const [levels, toggleLevel] = useChoices<JobSummary["levelFit"]>(DEFAULT_LEVELS);
+  const [roles, toggleRole] = useChoices<JobSummary["roleFamily"]>(DEFAULT_ROLES);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -41,8 +57,9 @@ export function JobsPage() {
   const effectiveView = view === "new" && since ? "new" : "all";
   const params = new URLSearchParams({
     view: effectiveView,
-    fit: [...fits].join(",") || "india",
-    engineeringOnly: String(engineeringOnly),
+    fit: [...fits].join(","),
+    level: [...levels].join(","),
+    role: [...roles].join(","),
     limit: String(limit),
   });
   if (effectiveView === "new" && since) params.set("since", since);
@@ -54,14 +71,6 @@ export function JobsPage() {
     enabled: visit.isSuccess,
     placeholderData: keepPreviousData,
   });
-
-  const toggleFit = (fit: Fit) =>
-    setFits((prev) => {
-      const next = new Set(prev);
-      if (next.has(fit)) next.delete(fit);
-      else next.add(fit);
-      return next.size ? next : prev; // keep at least one
-    });
 
   return (
     <section>
@@ -83,13 +92,33 @@ export function JobsPage() {
         />
       </div>
 
-      <Filters
-        data={jobs.data}
-        fits={fits}
-        toggleFit={toggleFit}
-        engineeringOnly={engineeringOnly}
-        setEngineeringOnly={setEngineeringOnly}
-      />
+      <div className="filters">
+        <ChipGroup
+          label="Location"
+          values={LocationFitSchema.options}
+          labels={FIT_LABELS}
+          chosen={fits}
+          toggle={toggleFit}
+          counts={jobs.data?.fitCounts}
+        />
+        <ChipGroup
+          label="Level"
+          values={LEVEL_FITS}
+          labels={LEVEL_LABELS}
+          chosen={levels}
+          toggle={toggleLevel}
+          counts={jobs.data?.levelCounts}
+        />
+        <ChipGroup
+          label="Role"
+          values={ROLE_FAMILIES}
+          labels={ROLE_LABELS}
+          chosen={roles}
+          toggle={toggleRole}
+          counts={jobs.data?.roleCounts}
+        />
+        {jobs.data && <span className="muted small">{jobs.data.total} jobs match</span>}
+      </div>
 
       {view === "new" && visit.isSuccess && !since && (
         <p className="note">
@@ -124,35 +153,29 @@ export function JobsPage() {
   );
 }
 
-function Filters(props: {
-  data: JobListResponse | undefined;
-  fits: Set<Fit>;
-  toggleFit: (fit: Fit) => void;
-  engineeringOnly: boolean;
-  setEngineeringOnly: (v: boolean) => void;
+/**
+ * One filter as a row of chips. Each count is how many jobs that value would add or keep, with the other
+ * filters applied, so an unticked chip still says what it hides (ADR 0004).
+ */
+function ChipGroup<K extends string>(props: {
+  label: string;
+  values: readonly K[];
+  labels: Record<K, string>;
+  chosen: Set<K>;
+  toggle: (value: K) => void;
+  counts: Record<K, number> | undefined;
 }) {
-  const { data, fits, toggleFit, engineeringOnly, setEngineeringOnly } = props;
+  const { label, values, labels, chosen, toggle, counts } = props;
   return (
-    <div className="filters">
-      {ALL_FITS.map((fit) => (
-        <label key={fit} className={`chip ${fits.has(fit) ? "on" : ""}`}>
-          <input type="checkbox" checked={fits.has(fit)} onChange={() => toggleFit(fit)} />
-          {FIT_LABELS[fit]}
-          {data && <span className="count">{data.fitCounts[fit]}</span>}
+    <div className="filter-group" role="group" aria-label={label}>
+      <span className="filter-label">{label}</span>
+      {values.map((value) => (
+        <label key={value} className={`chip ${chosen.has(value) ? "on" : ""}`}>
+          <input type="checkbox" checked={chosen.has(value)} onChange={() => toggle(value)} />
+          {labels[value]}
+          {counts && <span className="count">{counts[value]}</span>}
         </label>
       ))}
-      <label className={`chip ${engineeringOnly ? "on" : ""}`}>
-        <input type="checkbox" checked={engineeringOnly} onChange={(e) => setEngineeringOnly(e.target.checked)} />
-        Engineering roles only
-      </label>
-      {data && (
-        <span className="muted small">
-          {data.total} jobs
-          {engineeringOnly &&
-            data.totalAllRoles > data.total &&
-            ` (${data.totalAllRoles - data.total} other roles hidden)`}
-        </span>
-      )}
     </div>
   );
 }
@@ -164,11 +187,15 @@ function JobRow({ job }: { job: JobSummary }) {
       <a className="job-main" href={href.job(job.id)}>
         <span className="job-title">{job.title}</span>
         <span className="job-meta">
-          <strong>{job.companyName}</strong> · {job.locationLabel}
+          <strong>{job.companyName}</strong> · {job.locationLabel} · <span className="reason">{job.levelReason}</span>
         </span>
       </a>
       <div className="job-side">
-        <FitBadge fit={job.locationFit} />
+        <span>
+          <LevelBadge level={job.levelFit} reason={job.levelReason} />
+          <RoleBadge role={job.roleFamily} />
+          <FitBadge fit={job.locationFit} />
+        </span>
         <span className="muted small" title={`First seen ${new Date(job.firstSeenAt).toLocaleString()}`}>
           {timeAgo(job.firstSeenAt)}
           {via && <> · via {via.label}</>}
