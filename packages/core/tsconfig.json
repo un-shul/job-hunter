@@ -1,6 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // core runs in both Node and the browser. The DOM lib provides the shared web-standard *types*
+    // (AbortSignal, URL). It may not import I/O: dependency-cruiser bans Node built-ins and drivers here.
+    "lib": ["ES2023", "DOM"],
     "types": []
   },
   "include": ["src"]

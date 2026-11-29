@@ -48,6 +48,12 @@ Each step is one reviewable change. It must leave `npm run check` green and add 
 | 1.8 | **UI + production serving.** <br>• Jobs page: *New since last visit*, all jobs, full-text search, filters (India / remote-open-to-India / unknown, company, source). <br>• Job detail with sanitized HTML, provenance, attribution and apply link. <br>• Companies page (add by URL, board health) and Sources page (last checked, errors). <br>• `npm start` serves the built UI from Fastify with a strict CSP. | `apps/web/src/features/{jobs,companies,sources}`, `platform/http/static.ts` | Location filter semantics |
 | 1b | **Adzuna India + Keychain secrets** (after you register a key). Adds attribution and the snippet-lead display. | `core/src/sources/adzuna.ts`, `platform/secrets.ts` | none |
 
+## Progress
+
+| Step | Status | Notes |
+|---|---|---|
+| 1.1 | ✅ done | Per-host *spacing* (minimum interval, or Crawl-delay if longer) instead of a token bucket. They're equivalent at 1 request/second, and spacing is simpler. **Conditional GETs are deferred:** content hashing already avoids rewriting unchanged jobs, and caching bodies in memory costs RAM. Greenhouse does send a weak `ETag`, so this is an easy optimisation later. Live smoke test: Razorpay's board returned 23 jobs, and `/embed/` was correctly refused by Greenhouse's robots.txt. |
+
 ## Decisions in this plan
 
 - **User-Agent:** a generic, descriptive name such as `JobHunterPersonal/0.1 (single-user job search; respects robots.txt)`. It contains **no personal details**: no name, email or GitHub URL.
