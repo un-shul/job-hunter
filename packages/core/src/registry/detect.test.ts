@@ -81,6 +81,8 @@ describe("detectFromUrl", () => {
     "https://razorpay.com/jobs/",
     "https://www.linkedin.com/jobs/view/123",
     "ftp://jobs.lever.co/cred",
+    // A Workable job short-link names no account. Seen live on Innovaccer's careers page, read as a board called "j".
+    "https://apply.workable.com/j/81B46579FE",
   ])("finds nothing in %s", (url) => {
     expect(detectFromUrl(new URL(url))).toBeNull();
   });

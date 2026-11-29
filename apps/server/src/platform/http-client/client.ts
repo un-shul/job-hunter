@@ -148,6 +148,16 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
 
   type Outcome = { kind: "redirect"; location: string } | { kind: "response"; response: HttpResponse };
 
+  /** A network failure (refused, reset, timed out) before or during the body: back off and retry, then report it as transient. */
+  async function retryNetworkFailure(err: unknown, url: URL, attempt: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw err; // the caller cancelled: don't retry
+    if (attempt >= maxRetries) {
+      throw new TransientHttpError(`Request failed: ${describe(err)}`, url.href, null, null, { cause: err });
+    }
+    log.warn({ url: url.href, attempt, err }, "request failed, retrying");
+    await backoff(attempt, null);
+  }
+
   async function attemptWithRetries(url: URL, robots: RobotsPolicy, opts: HttpGetOptions): Promise<Outcome> {
     const intervalMs = Math.max(minHostIntervalMs, (robots.crawlDelaySeconds ?? 0) * 1000);
     const accept = opts.accept ?? "application/json";
@@ -156,19 +166,14 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
       await waitForTurn(url.host, intervalMs);
 
       let res: Response;
+      let challenge: string | null;
       try {
         res = await send(url, accept, "manual", opts.signal);
+        challenge = await detectChallenge(res, url); // may read an error page's body
       } catch (err) {
-        if (opts.signal?.aborted) throw err; // the caller cancelled: don't retry
-        if (attempt < maxRetries) {
-          log.warn({ url: url.href, attempt, err }, "request failed, retrying");
-          await backoff(attempt, null);
-          continue;
-        }
-        throw new TransientHttpError(`Request failed: ${describe(err)}`, url.href, null, null, { cause: err });
+        await retryNetworkFailure(err, url, attempt, opts.signal);
+        continue;
       }
-
-      const challenge = await detectChallenge(res, url);
       if (challenge) throw new BlockedError("challenge", url.href, res.status, challenge);
       if (FORBIDDEN.has(res.status)) {
         await discard(res);
@@ -211,7 +216,14 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
         throw new HttpStatusError(`HTTP ${res.status}`, url.href, res.status);
       }
 
-      const body = await readBody(res, url, maxBodyBytes, false);
+      let body: string;
+      try {
+        body = await readBody(res, url, maxBodyBytes, false);
+      } catch (err) {
+        if (err instanceof HttpError) throw err; // too large: retrying won't change that
+        await retryNetworkFailure(err, url, attempt, opts.signal); // the timeout covers the body too
+        continue;
+      }
       return {
         kind: "response",
         response: { status: res.status, url: url.href, headers: Object.fromEntries(res.headers), body },

@@ -110,9 +110,11 @@ const matchers: Array<(url: URL, host: string, path: string[]) => BoardRef | nul
     const site = rest[0];
     return site && site !== "wday" ? ref("workday", `${match[1]}.${match[2]}/${site}`) : null;
   },
-  // Workable
+  // Workable. apply.workable.com/j/<code> is a job short-link that doesn't name the account.
   (_url, host, [a, b, c]) =>
-    host === "apply.workable.com" && a && a !== "api" ? ref("workable", a, "global", b === "j" && c ? c : null) : null,
+    host === "apply.workable.com" && a && a !== "api" && a !== "j"
+      ? ref("workable", a, "global", b === "j" && c ? c : null)
+      : null,
   // Rippling
   (_url, host, [a]) => (host === "ats.rippling.com" && a ? ref("rippling", a) : null),
   // Providers identified by a customer subdomain

@@ -246,6 +246,32 @@ describe("polite HTTP client", () => {
     });
   });
 
+  // Seen live: Greenhouse sent headers, then the body stalled past the timeout. That's a network failure, like any other.
+  it("retries a response whose body stalls mid-stream", async () => {
+    let calls = 0;
+    routes["/stall-once"] = (_req, res) => {
+      calls++;
+      res.writeHead(200, { "content-type": "application/json" });
+      if (calls === 1)
+        res.write('{"jobs":['); // ...and never finishes
+      else res.end('{"jobs":[]}');
+    };
+    const res = await client({ timeoutMs: 100, maxRetries: 1 }).get(`${base}/stall-once`);
+    expect(res.body).toBe('{"jobs":[]}');
+    expect(calls).toBe(2);
+  });
+
+  it("reports a body that keeps stalling as a transient timeout", async () => {
+    routes["/stall"] = (_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write("{");
+    };
+    await expect(client({ timeoutMs: 50, maxRetries: 1 }).get(`${base}/stall`)).rejects.toMatchObject({
+      name: "TransientHttpError",
+      message: expect.stringMatching(/timed out/) as unknown,
+    });
+  });
+
   it("does not retry when the caller cancels", async () => {
     routes["/hang"] = () => {
       /* never respond */

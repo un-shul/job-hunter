@@ -1,0 +1,695 @@
+{
+  "version": 1,
+  "companies": [
+    {
+      "name": "Atlan",
+      "segment": "indian",
+      "boardUrl": "https://jobs.ashbyhq.com/atlan",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/atlan | Descriptions say 'Atlan is building the context layer for enterprise AI'; atlan.com/careers CSP allows *.ashbyhq.com"
+    },
+    {
+      "name": "CRED",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/cred",
+      "evidence": "https://careers.cred.club/openings | careers.cred.club/openings links jobs.lever.co/cred (12 links)"
+    },
+    {
+      "name": "Druva",
+      "segment": "indian",
+      "boardUrl": "https://boards.greenhouse.io/druva",
+      "evidence": "https://www.druva.com/why-druva/explore/careers | Careers page has data-board-token='druva' and fetches boards-api.greenhouse.io/v1/boards/druva/jobs; board name 'Druva'"
+    },
+    {
+      "name": "FamPay",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/fampay",
+      "evidence": "https://fampay.in/careers | Careers page (famapp.in) JS calls api.lever.co/v0/postings/fampay; descriptions mention 'the Fam'"
+    },
+    {
+      "name": "Fi Money (epiFi)",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/epifi",
+      "evidence": "https://fi.money/careers | fi.money/careers links jobs.lever.co/epifi"
+    },
+    {
+      "name": "Groww",
+      "segment": "indian",
+      "boardUrl": "https://boards.greenhouse.io/groww",
+      "evidence": "https://groww.in/careers | Careers page 'View openings' links job-boards.eu.greenhouse.io/groww; board name 'Groww'"
+    },
+    {
+      "name": "Hevo Data",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/hevodata",
+      "evidence": "https://hevodata.com/careers/ | Careers page links jobs.lever.co/hevodata; descriptions open with 'About Hevo Data'"
+    },
+    {
+      "name": "InMobi",
+      "segment": "indian",
+      "boardUrl": "https://boards.greenhouse.io/inmobi",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/inmobi/jobs | Greenhouse board name 'InMobi'; Bengaluru-heavy locations"
+    },
+    {
+      "name": "Meesho",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/meesho",
+      "evidence": "https://api.lever.co/v0/postings/meesho?mode=json | 56 of 63 posting descriptions mention Meesho"
+    },
+    {
+      "name": "MindTickle",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/mindtickle",
+      "evidence": "https://www.mindtickle.com/careers/ | mindtickle.com/careers redirects to jobs.lever.co/mindtickle"
+    },
+    {
+      "name": "Observe.AI",
+      "segment": "indian",
+      "boardUrl": "https://boards.greenhouse.io/observeai",
+      "evidence": "https://www.observe.ai/careers | Careers page embeds boards.greenhouse.io/embed/job_board/js?for=observeai; board name 'Observe.AI'"
+    },
+    {
+      "name": "Paytm",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/paytm",
+      "evidence": "https://paytm.com/careers/ | Careers page links jobs.lever.co/paytm; descriptions start 'Paytm is India's leading mobile payments...'"
+    },
+    {
+      "name": "Pocket FM",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/pocketfm",
+      "evidence": "https://api.lever.co/v0/postings/pocketfm?mode=json | Descriptions say 'Pocket FM is the world's largest audio-series platform'"
+    },
+    {
+      "name": "Razorpay",
+      "segment": "indian",
+      "boardUrl": "https://boards.greenhouse.io/razorpaysoftwareprivatelimited",
+      "evidence": "https://razorpay.com/careers/ | Careers page links job-boards.greenhouse.io/razorpaysoftwareprivatelimited; board name 'Razorpay Software Private Limited'"
+    },
+    {
+      "name": "Sarvam AI",
+      "segment": "indian",
+      "boardUrl": "https://jobs.ashbyhq.com/sarvam",
+      "evidence": "https://www.sarvam.ai/careers | Careers page links jobs.ashbyhq.com/sarvam; descriptions open with 'About Sarvam'"
+    },
+    {
+      "name": "Tekion",
+      "segment": "indian",
+      "boardUrl": "https://jobs.ashbyhq.com/tekion",
+      "evidence": "https://tekion.com/careers | Careers script careers.js sets Ashby DEFAULT_JOB_BOARD='tekion'; descriptions open with 'ABOUT TEKION'"
+    },
+    {
+      "name": "Zeta",
+      "segment": "indian",
+      "boardUrl": "https://jobs.lever.co/zeta",
+      "evidence": "https://www.zeta.tech/in/careers | Careers script home-careers.js calls api.lever.co/v0/postings/zeta; descriptions say 'Zeta is a next-generation banking technology company'"
+    },
+    {
+      "name": "Agoda",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/agoda",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/agoda/jobs | Board name 'Agoda'"
+    },
+    {
+      "name": "Airbnb",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/airbnb",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/airbnb/jobs | Board name 'Airbnb'; absolute_url host careers.airbnb.com"
+    },
+    {
+      "name": "Celigo",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/celigo",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/celigo/jobs | Board name 'Celigo'"
+    },
+    {
+      "name": "Cloudflare",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/cloudflare",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs | Board name 'Cloudflare'"
+    },
+    {
+      "name": "Coinbase",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/coinbase",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/coinbase/jobs | Board name 'Coinbase'; absolute_url host www.coinbase.com"
+    },
+    {
+      "name": "Composio",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.ashbyhq.com/composio",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/composio | Descriptions say 'At Composio, we are building infrastructure that allows agents...'"
+    },
+    {
+      "name": "Databricks",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/databricks",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/databricks/jobs | Board name 'Databricks'; absolute_url host databricks.com"
+    },
+    {
+      "name": "Elastic",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/elastic",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/elastic/jobs | Board name 'Elastic'; absolute_url host jobs.elastic.co"
+    },
+    {
+      "name": "Fivetran",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/fivetran",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/fivetran/jobs | Board name 'Fivetran'; absolute_url host www.fivetran.com"
+    },
+    {
+      "name": "Glean",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/gleanwork",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/gleanwork/jobs | Board name 'Glean'"
+    },
+    {
+      "name": "HackerRank",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/hackerrank",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/hackerrank/jobs | Board name 'HackerRank Careers'"
+    },
+    {
+      "name": "Harness",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/harnessinc",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/harnessinc/jobs | Board name 'Harness'; absolute_url host www.harness.io"
+    },
+    {
+      "name": "MongoDB",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/mongodb",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/mongodb/jobs | Board name 'MongoDB'; absolute_url host www.mongodb.com"
+    },
+    {
+      "name": "Netskope",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/netskope",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/netskope/jobs | Board name 'Netskope'; absolute_url host www.netskope.com"
+    },
+    {
+      "name": "New Relic",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/newrelic",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/newrelic/jobs | Board name 'New Relic'"
+    },
+    {
+      "name": "Nium",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.lever.co/nium",
+      "evidence": "https://api.lever.co/v0/postings/nium?mode=json | Descriptions say 'Nium, the Leader in Real-Time Global Payments'"
+    },
+    {
+      "name": "Notion",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.ashbyhq.com/notion",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/notion | Descriptions say 'Notion is the collaborative AI workspace'"
+    },
+    {
+      "name": "Okta",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/okta",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/okta/jobs | Board name 'Okta'; absolute_url host www.okta.com"
+    },
+    {
+      "name": "OpenAI",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.ashbyhq.com/openai",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/openai | Descriptions reference ChatGPT and the API"
+    },
+    {
+      "name": "Rubrik",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/rubrik",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/rubrik/jobs | Board name 'Rubrik Job Board'; absolute_url host www.rubrik.com"
+    },
+    {
+      "name": "Samsara",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/samsara",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/samsara/jobs | Board name 'Samsara'; absolute_url host www.samsara.com"
+    },
+    {
+      "name": "Snowflake",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.ashbyhq.com/snowflake",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/snowflake | Descriptions say 'At Snowflake, we are powering the era of the agentic enterprise'"
+    },
+    {
+      "name": "Stripe",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/stripe",
+      "evidence": "https://stripe.com/jobs/search | Careers page job listings carry greenhouseId values; board name 'Stripe'; absolute_url host stripe.com"
+    },
+    {
+      "name": "Sumo Logic",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/sumologic",
+      "evidence": "https://www.sumologic.com/company/careers | Careers page embeds boards.greenhouse.io/embed/job_board/js?for=sumologic; board name 'Sumo Logic'"
+    },
+    {
+      "name": "Temporal Technologies",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.ashbyhq.com/temporal",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/temporal | Descriptions name Temporal's co-founders Samar Abbas and Maxim Fateev"
+    },
+    {
+      "name": "Toast",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/toast",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/toast/jobs | Board name 'Toast'; absolute_url host careers.toasttab.com"
+    },
+    {
+      "name": "Twilio",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/twilio",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/twilio/jobs | Board name 'Twilio'; jobs.twilio.com (an Eightfold front end) filters on position.system_id:greenhouse"
+    },
+    {
+      "name": "Zscaler",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/zscaler",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/zscaler/jobs | Board name 'Zscaler'"
+    },
+    {
+      "name": "Zuora",
+      "segment": "mnc_india",
+      "boardUrl": "https://boards.greenhouse.io/zuora",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/zuora/jobs | Board name 'Zuora'"
+    },
+    {
+      "name": "Airbyte",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/airbyte",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/airbyte | Descriptions open with 'ABOUT AIRBYTE'; airbyte.com/company/careers renders an Ashby job-board widget"
+    },
+    {
+      "name": "Brave",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/brave",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/brave/jobs | Board name 'Brave'; titles such as 'BDR/SDR - Brave Search API'"
+    },
+    {
+      "name": "Canonical",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/canonical",
+      "evidence": "https://canonical.com/careers/all | Careers page links job-boards.greenhouse.io/canonical 318 times; board name 'Canonical'"
+    },
+    {
+      "name": "DuckDuckGo",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/duck-duck-go",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/duck-duck-go | Descriptions say 'Hi, we're DuckDuckGo'"
+    },
+    {
+      "name": "GitLab",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/gitlab",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs | Board name 'GitLab'; titles such as 'Backend Engineer, GitLab Orbit'"
+    },
+    {
+      "name": "Grafana Labs",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/grafanalabs",
+      "evidence": "https://grafana.com/about/careers/open-positions/ | The careers URL redirects to job-boards.greenhouse.io/grafanalabs; board name 'Grafana Labs'"
+    },
+    {
+      "name": "Kraken",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/kraken.com",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/kraken.com | Descriptions say 'Payward - the parent company behind Kraken'"
+    },
+    {
+      "name": "Mattermost",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/mattermost",
+      "evidence": "https://mattermost.com/company/careers/ | Careers page links job-boards.greenhouse.io/mattermost; board name 'Mattermost'"
+    },
+    {
+      "name": "Mozilla",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/mozilla",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/mozilla/jobs | Board name 'Mozilla'"
+    },
+    {
+      "name": "PostHog",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/posthog",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/posthog | Descriptions open with 'ABOUT POSTHOG'; jobUrl is jobs.ashbyhq.com/PostHog"
+    },
+    {
+      "name": "Railway",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/railway",
+      "evidence": "https://api.ashbyhq.com/posting-api/job-board/railway | Descriptions say 'Our core mission at Railway...'"
+    },
+    {
+      "name": "Sentry",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/sentry",
+      "evidence": "https://sentry.io/careers/ | Careers page links jobs.ashbyhq.com/sentry; descriptions open with 'ABOUT SENTRY'"
+    },
+    {
+      "name": "Supabase",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/supabase",
+      "evidence": "https://supabase.com/careers | Careers page links jobs.ashbyhq.com/supabase; descriptions say 'Supabase is the Postgres development platform'"
+    },
+    {
+      "name": "Tailscale",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/tailscale",
+      "evidence": "https://boards-api.greenhouse.io/v1/boards/tailscale/jobs | Board name 'Tailscale'"
+    },
+    {
+      "name": "Vercel",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/vercel",
+      "evidence": "https://vercel.com/careers | Careers page links job-boards.greenhouse.io/vercel; board name 'Vercel'"
+    },
+    {
+      "name": "Wikimedia Foundation",
+      "segment": "remote_first",
+      "boardUrl": "https://boards.greenhouse.io/wikimedia",
+      "evidence": "https://wikimediafoundation.org/jobs/ | Jobs page links grnh.se Greenhouse short links; board name 'Wikimedia Foundation'"
+    },
+    {
+      "name": "Zapier",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.ashbyhq.com/zapier",
+      "evidence": "https://zapier.com/jobs | Careers page links jobs.ashbyhq.com/zapier; descriptions mention Zapier"
+    },
+    {
+      "name": "Apna",
+      "segment": "indian",
+      "boardUrl": "https://apply.workable.com/apna/",
+      "evidence": "https://careers.apna.co/ | The careers page links apply.workable.com/apna (Workable)."
+    },
+    {
+      "name": "BrowserStack",
+      "segment": "indian",
+      "boardUrl": "https://browserstack.wd3.myworkdayjobs.com/External",
+      "evidence": "https://www.browserstack.com/careers | The careers page links browserstack.wd3.myworkdayjobs.com/External."
+    },
+    {
+      "name": "Cars24",
+      "segment": "indian",
+      "boardUrl": "https://cars24.recruitee.com",
+      "evidence": "https://www.cars24.com/careers/ | The careers Next.js chunk references cars24.recruitee.com (Recruitee)."
+    },
+    {
+      "name": "Cashfree Payments",
+      "segment": "indian",
+      "boardUrl": "https://careers.kula.ai/cashfree",
+      "evidence": "https://www.cashfree.com/careers/ | The careers page iframes careers.kula.ai/cashfree (Kula)."
+    },
+    {
+      "name": "Chargebee",
+      "segment": "indian",
+      "boardUrl": "https://jobs.chargebee.com/",
+      "evidence": "https://www.chargebee.com/company/careers/ | Postings live at jobs.chargebee.com/job/... (seen in web search). Greenhouse and Lever 'chargebee' return 404."
+    },
+    {
+      "name": "CoinSwitch",
+      "segment": "indian",
+      "boardUrl": "https://recruiterflow.com/coinswitch/jobs",
+      "evidence": "https://coinswitch.co/careers | The site links recruiterflow.com/coinswitch/jobs (Recruiterflow)."
+    },
+    {
+      "name": "Cult.fit",
+      "segment": "indian",
+      "boardUrl": "https://careers.cult.fit/cult/",
+      "evidence": "https://www.cult.fit/careers | A custom careers app with no ATS link in the page or its JS."
+    },
+    {
+      "name": "Freshworks",
+      "segment": "indian",
+      "boardUrl": "https://careers.smartrecruiters.com/Freshworks",
+      "evidence": "https://www.freshworks.com/company/careers/ | The careers page links careers.smartrecruiters.com/Freshworks 24 times."
+    },
+    {
+      "name": "Hasura / PromptQL",
+      "segment": "indian",
+      "boardUrl": "https://jobs.gem.com/promptql",
+      "evidence": "https://promptql.io/careers | hasura.io/careers redirects to promptql.io/careers, which links jobs.gem.com/promptql (Gem)."
+    },
+    {
+      "name": "Innovaccer",
+      "segment": "indian",
+      "boardUrl": "https://innovaccer.com/careers/jobs",
+      "evidence": "https://innovaccer.com/careers/jobs | Apply links on the jobs page go to apply.workable.com/j/... (Workable). The old Greenhouse board 'innovaccer' returns 404."
+    },
+    {
+      "name": "Jupiter",
+      "segment": "indian",
+      "boardUrl": "https://jupiter.keka.com/careers",
+      "evidence": "https://jupiter.money/careers/ | The careers page links jupiter.keka.com/careers."
+    },
+    {
+      "name": "Juspay",
+      "segment": "indian",
+      "boardUrl": "https://juspay.io/careers",
+      "evidence": "https://juspay.io/careers | Juspay hosts its own job pages at juspay.io/careers/{code}. Lever, Greenhouse and Ashby probes all return 404."
+    },
+    {
+      "name": "Kissflow",
+      "segment": "indian",
+      "boardUrl": "https://careers.kissflow.com/",
+      "evidence": "https://kissflow.com/careers/ | Jobs are HubSpot pages on careers.kissflow.com. No ATS link found."
+    },
+    {
+      "name": "Lenskart",
+      "segment": "indian",
+      "boardUrl": "https://ainterviews.com/job_board/lenskart_ho/",
+      "evidence": "https://careers.lenskart.com/ | careers.lenskart.com redirects to an ainterviews.com job board."
+    },
+    {
+      "name": "Navi",
+      "segment": "indian",
+      "boardUrl": "https://navi.turbohire.co/dashboardv2?orgId=3e818601-0baa-429c-b6f8-4b21903ae0e6&type=0",
+      "evidence": "https://navi.com/careers | The careers page links navi.turbohire.co."
+    },
+    {
+      "name": "PharmEasy",
+      "segment": "indian",
+      "boardUrl": "https://myhr.darwinbox.in/ms/candidate/careers",
+      "evidence": "https://pharmeasy.in/careers/ | The careers page links myhr.darwinbox.in, a shared host rather than a PharmEasy subdomain."
+    },
+    {
+      "name": "Pine Labs",
+      "segment": "indian",
+      "boardUrl": "https://pinelabsgroup.turbohire.co/get/bG9zTFJ",
+      "evidence": "https://setu.co/careers | Indirect evidence: Setu (a Pine Labs company) links pinelabsgroup.turbohire.co. pinelabs.com/careers itself showed no ATS link. Also covers Setu (a Pine Labs company)."
+    },
+    {
+      "name": "Plum",
+      "segment": "indian",
+      "boardUrl": "https://careers.kula.ai/plumhq",
+      "evidence": "https://www.plumhq.com/careers | The careers page iframes careers.kula.ai/plumhq (Kula)."
+    },
+    {
+      "name": "Porter",
+      "segment": "indian",
+      "boardUrl": "https://porter.darwinbox.in/ms/candidate/careers",
+      "evidence": "https://porter.in/careers | The careers page links porter.darwinbox.in."
+    },
+    {
+      "name": "Postman",
+      "segment": "indian",
+      "boardUrl": "https://postman.wd108.myworkdayjobs.com/careers",
+      "evidence": "https://www.postman.com/company/careers/open-positions/ | A Next.js chunk links postman.wd108.myworkdayjobs.com/careers jobs (Bangalore, Hyderabad). The old Greenhouse board 'postman' returns 404."
+    },
+    {
+      "name": "Practo",
+      "segment": "indian",
+      "boardUrl": "https://practo.app.param.ai/jobs/",
+      "evidence": "https://www.practo.com/company/careers | The careers page redirects to practo.app.param.ai (Param.ai)."
+    },
+    {
+      "name": "Rapido",
+      "segment": "indian",
+      "boardUrl": "https://rapido.darwinbox.in/ms/candidate/careers",
+      "evidence": "https://www.rapido.bike/Careers | The careers page links rapido.darwinbox.in."
+    },
+    {
+      "name": "ShareChat (Mohalla Tech)",
+      "segment": "indian",
+      "boardUrl": "https://sharechat.mynexthire.com",
+      "evidence": "https://sharechat.com/careers | The careers JS bundle references sharechat.mynexthire.com (MyNextHire)."
+    },
+    {
+      "name": "Smallcase",
+      "segment": "indian",
+      "boardUrl": "https://app.pyjamahr.com/careers?company=smallcase&company_uuid=2615584222",
+      "evidence": "https://www.smallcase.com/careers | The site links app.pyjamahr.com (PyjamaHR). /careers redirects to a 404 page, and that page carries the link."
+    },
+    {
+      "name": "Spinny",
+      "segment": "indian",
+      "boardUrl": "https://spinzone.darwinbox.in/ms/candidatev2/main/auth/login",
+      "evidence": "https://www.spinny.com/careers/ | The careers page links spinzone.darwinbox.in."
+    },
+    {
+      "name": "Swiggy",
+      "segment": "indian",
+      "boardUrl": "https://jobs.smartrecruiters.com/SWIGGY",
+      "evidence": "https://careers.swiggy.in/ | The careers bundle links au.smrtr.io short links, which redirect to join.smartrecruiters.com/SWIGGY/... SmartRecruiters is a blind spot."
+    },
+    {
+      "name": "Unacademy",
+      "segment": "indian",
+      "boardUrl": "https://unacademy.darwinbox.in/ms/candidate/careers",
+      "evidence": "https://unacademy.com/careers | The careers page links unacademy.darwinbox.in."
+    },
+    {
+      "name": "Uniphore",
+      "segment": "indian",
+      "boardUrl": "https://uniphore.wd503.myworkdayjobs.com/Uniphore",
+      "evidence": "https://www.uniphore.com/careers/ | The careers page links uniphore.wd503.myworkdayjobs.com/Uniphore."
+    },
+    {
+      "name": "upGrad",
+      "segment": "indian",
+      "boardUrl": "https://recruit.upgrad.com/",
+      "evidence": "https://www.upgrad.com/careers/ | The careers page links recruit.upgrad.com. ATS vendor not identified."
+    },
+    {
+      "name": "Upstox",
+      "segment": "indian",
+      "boardUrl": "https://upstox.darwinbox.in",
+      "evidence": "https://upstox.com/careers/ | A JS chunk on the careers page references upstox.darwinbox.in."
+    },
+    {
+      "name": "Urban Company",
+      "segment": "indian",
+      "boardUrl": "https://careers.urbancompany.com/",
+      "evidence": "https://careers.urbancompany.com/ | A custom React careers app with no ATS link in its bundle."
+    },
+    {
+      "name": "Whatfix",
+      "segment": "indian",
+      "boardUrl": "https://whatfix101.hire.trakstar.com/",
+      "evidence": "https://whatfix101.hire.trakstar.com/jobs/fk0pyvu | Trakstar Hire job pages were found through web search. The static HTML of whatfix.com/careers has no link."
+    },
+    {
+      "name": "Yellow.ai",
+      "segment": "indian",
+      "boardUrl": "https://careers.yellow.ai",
+      "evidence": "https://yellow.ai/career/ | The careers page embeds Zoho Recruit (rec_embed_js, site careers.yellow.ai)."
+    },
+    {
+      "name": "Adobe",
+      "segment": "mnc_india",
+      "boardUrl": "https://careers.adobe.com/us/en",
+      "evidence": "https://careers.adobe.com/us/en | A Phenom-hosted careers site; the ATS behind it is not visible."
+    },
+    {
+      "name": "Atlassian",
+      "segment": "mnc_india",
+      "boardUrl": "https://globalcareers-atlassian.icims.com",
+      "evidence": "https://www.atlassian.com/company/careers/all-jobs | The careers page links several Atlassian iCIMS portals (globalcareers-atlassian, careers-apac-atlassian, and others)."
+    },
+    {
+      "name": "Booking.com",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.booking.com/booking/jobs",
+      "evidence": "https://jobs.booking.com/booking/jobs | The jobs site links external-workingatbooking.icims.com."
+    },
+    {
+      "name": "Confluent",
+      "segment": "mnc_india",
+      "boardUrl": "https://ibmglobal.avature.net",
+      "evidence": "https://careers.confluent.io/ | careers.confluent.io redirects to ibm.com/careers/search?q=confluent (IBM Avature). An Ashby board 'confluent' exists but has 0 jobs."
+    },
+    {
+      "name": "Google",
+      "segment": "mnc_india",
+      "boardUrl": "https://www.google.com/about/careers/applications/",
+      "evidence": "https://www.google.com/about/careers/applications/ | Google uses its own careers system."
+    },
+    {
+      "name": "Grab",
+      "segment": "mnc_india",
+      "boardUrl": "https://www.grab.careers/en/jobs/",
+      "evidence": "https://www.grab.careers/en/jobs/ | Grab runs its own careers site at grab.careers. Greenhouse 'grab' returns 404."
+    },
+    {
+      "name": "Intuit",
+      "segment": "mnc_india",
+      "boardUrl": "https://jobs.intuit.com/",
+      "evidence": "https://jobs.intuit.com/ | A Radancy/TMP-hosted careers site."
+    },
+    {
+      "name": "Microsoft",
+      "segment": "mnc_india",
+      "boardUrl": "https://apply.careers.microsoft.com/careers",
+      "evidence": "https://careers.microsoft.com/ | The page config sets eightFoldCareerUrl to apply.careers.microsoft.com/careers."
+    },
+    {
+      "name": "Palo Alto Networks",
+      "segment": "mnc_india",
+      "boardUrl": "https://paloaltonetworks.wd5.myworkdayjobs.com/en-US/panwexternalcareers",
+      "evidence": "https://jobs.paloaltonetworks.com/en | The careers page links paloaltonetworks.wd5.myworkdayjobs.com."
+    },
+    {
+      "name": "Revolut",
+      "segment": "mnc_india",
+      "boardUrl": "https://www.revolut.com/careers/",
+      "evidence": "https://www.revolut.com/careers/ | A custom careers site; no ATS link found."
+    },
+    {
+      "name": "Rippling",
+      "segment": "mnc_india",
+      "boardUrl": "https://www.rippling.com/careers/open-roles",
+      "evidence": "https://www.rippling.com/careers/open-roles | Rippling uses its own ATS. Ashby 'rippling' returns 404, and the static HTML has no ATS link."
+    },
+    {
+      "name": "Thoughtworks",
+      "segment": "mnc_india",
+      "boardUrl": "https://www.thoughtworks.com/careers/jobs",
+      "evidence": "https://www.thoughtworks.com/careers/jobs | A custom jobs page. Greenhouse 'thoughtworks' returns 404."
+    },
+    {
+      "name": "Uber",
+      "segment": "mnc_india",
+      "boardUrl": "https://www.uber.com/us/en/careers/list/",
+      "evidence": "https://www.uber.com/us/en/careers/ | Uber runs a custom careers site. jobs.uber.com returned 403."
+    },
+    {
+      "name": "Visa",
+      "segment": "mnc_india",
+      "boardUrl": "https://visa.wd5.myworkdayjobs.com/Visa",
+      "evidence": "https://corporate.visa.com/en/jobs/ | corporate.visa.com/en/jobs redirects to visa.wd5.myworkdayjobs.com/Visa."
+    },
+    {
+      "name": "Wise",
+      "segment": "mnc_india",
+      "boardUrl": "https://wise.jobs/jobs",
+      "evidence": "https://wise.jobs/jobs | wise.jobs runs on SmartRecruiters Attrax and serves its own /job/ pages."
+    },
+    {
+      "name": "Automattic",
+      "segment": "remote_first",
+      "boardUrl": "https://automattic.com/work-with-us/jobs/",
+      "evidence": "https://automattic.com/work-with-us/jobs/ | Automattic uses its own WordPress application forms backed by Greenhouse fields. The token is not exposed, and 'automattic' returns 404."
+    },
+    {
+      "name": "Deel",
+      "segment": "remote_first",
+      "boardUrl": "https://jobs.deel.com/",
+      "evidence": "https://www.deel.com/careers/ | The careers page links jobs.deel.com, Deel's own job board. An Ashby board 'deel' exists but has 0 jobs."
+    },
+    {
+      "name": "Hugging Face",
+      "segment": "remote_first",
+      "boardUrl": "https://apply.workable.com/huggingface/",
+      "evidence": "https://apply.workable.com/huggingface/ | Uses Workable, which this tool does not poll."
+    },
+    {
+      "name": "Remote.com",
+      "segment": "remote_first",
+      "boardUrl": "https://remote.com/careers",
+      "evidence": "https://remote.com/careers | Greenhouse 'remotecom' (board name 'Remote') returns 200 with 0 jobs, so ownership is unconfirmed. The careers page shows no board link."
+    }
+  ]
+}
