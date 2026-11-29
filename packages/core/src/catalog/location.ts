@@ -317,3 +317,31 @@ function titleCase(s: string): string {
   // Canonical Indian city names are already cased. Foreign keys are lower case.
   return s === s.toLowerCase() ? s.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : s;
 }
+
+const REGION_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** A short, human label for lists: "Bengaluru, Mumbai", "Remote (India)", "Hybrid · Pune", "Remote (anywhere)". */
+export function describeLocations(
+  locations: NormalizedLocation[],
+  workplaceType: WorkplaceType | null,
+  eligibility: RemoteEligibility | null,
+): string {
+  const names = [
+    ...new Set(
+      locations.map((l) => l.city ?? (l.countryCode ? (REGION_NAMES.of(l.countryCode) ?? l.countryCode) : l.raw)),
+    ),
+  ].filter(Boolean);
+  const shown = names.length > 3 ? [...names.slice(0, 3), `+${names.length - 3} more`] : names;
+
+  if (workplaceType === "remote") {
+    if (shown.length) return `Remote (${shown.join(", ")})`;
+    if (eligibility?.kind === "anywhere") return "Remote (anywhere)";
+    if (eligibility?.kind === "regions") return `Remote (${eligibility.regions.join(", ")})`;
+    if (eligibility?.kind === "timezones") {
+      return eligibility.offsets.includes(IST_OFFSET) ? "Remote (IST-compatible hours)" : "Remote (other timezones)";
+    }
+    return "Remote";
+  }
+  const prefix = workplaceType === "hybrid" ? "Hybrid · " : "";
+  return shown.length ? prefix + shown.join(", ") : "Location not stated";
+}

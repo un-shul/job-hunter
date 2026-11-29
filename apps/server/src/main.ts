@@ -2,6 +2,9 @@ import { loadConfig } from "./config";
 import { registerCatalogJobs } from "./modules/catalog/catalog.jobs";
 import { createCatalogRepository, type CatalogRepository } from "./modules/catalog/catalog.repository";
 import { createCatalogService } from "./modules/catalog/catalog.service";
+import { registerJobsController } from "./modules/catalog/jobs.controller";
+import { createJobsRepository } from "./modules/catalog/jobs.repository";
+import { createJobsService } from "./modules/catalog/jobs.service";
 import { registerRegistryController } from "./modules/registry/registry.controller";
 import { createRegistryRepository } from "./modules/registry/registry.repository";
 import { createRegistryService } from "./modules/registry/registry.service";
@@ -13,6 +16,7 @@ import { createDb, createPool } from "./platform/db/database";
 import { loadMigrations, runMigrations } from "./platform/db/migrator";
 import { createPoliteHttpClient } from "./platform/http-client/client";
 import { createHttpServer } from "./platform/http/server";
+import { registerSecurityHeaders, registerStaticUi } from "./platform/http/static";
 import { createLogger } from "./platform/logger";
 import { probeQueue, startQueue } from "./platform/queue";
 
@@ -59,11 +63,15 @@ async function main(): Promise<void> {
     log,
     policy: { allowedHosts: config.allowedHosts, allowedOrigins: config.allowedOrigins },
   });
+  registerSecurityHeaders(app);
   registerSystemController(app, systemService);
   registerRegistryController(app, registryService);
+  registerJobsController(app, createJobsService({ repository: createJobsRepository(db), now }));
+  const servingUi = await registerStaticUi(app);
 
   // Bind to loopback only (ADR 0007).
   await app.listen({ host: "127.0.0.1", port: config.port });
+  if (servingUi) log.info(`Job Hunter is running at http://127.0.0.1:${config.port}`);
 
   let stopping = false;
   const shutdown = async (signal: NodeJS.Signals) => {

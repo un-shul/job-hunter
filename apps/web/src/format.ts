@@ -1,0 +1,27 @@
+/** "just now", "5m ago", "3h ago", "2d ago", or a date for anything older than two weeks. */
+export function timeAgo(iso: string, now: number = Date.now()): string {
+  const seconds = Math.round((now - Date.parse(iso)) / 1000);
+  if (seconds < 60) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days <= 14) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "in 3h", "in 20m", or "now" for times already due. */
+export function timeUntil(iso: string, now: number = Date.now()): string {
+  const minutes = Math.round((Date.parse(iso) - now) / 60_000);
+  if (minutes <= 0) return "now";
+  if (minutes < 60) return `in ${minutes}m`;
+  return `in ${Math.round(minutes / 60)}h`;
+}
+
+export const FIT_LABELS = {
+  india: "In India",
+  remote_india: "Remote, open to India",
+  unknown: "Location unclear",
+  mismatch: "Not India-compatible",
+} as const;

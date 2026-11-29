@@ -68,3 +68,29 @@ export const AddCompanyResponseSchema = z.object({
 export type AddCompanyResponse = z.infer<typeof AddCompanyResponseSchema>;
 
 export const CompanyListSchema = z.object({ companies: z.array(CompanySummarySchema) });
+
+/**
+ * The seed file (apps/server/seed/companies.json). Every entry goes through the same detect-and-verify
+ * path as POST /api/companies, so a wrong board key is reported and never saved.
+ */
+export const SeedCompanySchema = z.object({
+  name: z.string().trim().min(1),
+  segment: CompanySegmentSchema,
+  /** The ATS board URL for pollable providers, otherwise the careers or ATS page (a known blind spot). */
+  boardUrl: z.url({ protocol: /^https?$/ }),
+  priority: CompanyPrioritySchema.optional(),
+  /** Where the board was found and why it's this company's. Kept for the next person to check. */
+  evidence: z.string().optional(),
+});
+export type SeedCompany = z.infer<typeof SeedCompanySchema>;
+
+export const SeedFileSchema = z.object({
+  version: z.literal(1),
+  companies: z.array(SeedCompanySchema),
+});
+
+export interface SeedImportResult {
+  name: string;
+  boards: Array<{ provider: string; boardKey: string; outcome: BoardOutcome; jobCount: number | null }>;
+  note: string | null;
+}

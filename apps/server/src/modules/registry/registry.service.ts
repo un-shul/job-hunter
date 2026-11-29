@@ -1,5 +1,6 @@
 import {
   AtsProviderSchema,
+  blindSpotReason,
   BlockedError,
   BoardOwnershipConflictError,
   boardProbeUrl,
@@ -12,12 +13,13 @@ import {
   parseBoardProbe,
   type AddCompanyRequest,
   type AddCompanyResponse,
-  type AtsProvider,
   type BoardRegistration,
   type CompanySummary,
   type DetectedBoard,
   type HttpPort,
   type PollableProvider,
+  type SeedCompany,
+  type SeedImportResult,
 } from "@jobhunter/core";
 import { ZodError } from "zod";
 import type { BoardRow, CompanyRow, RegistryRepository } from "./registry.repository";
@@ -149,6 +151,41 @@ export function createRegistryService({ repository, http, now }: RegistryService
       return { company: summary, boards, pageError, hint };
     },
 
+    /**
+     * Import the seed list, one company at a time, through addCompany: every board is verified live,
+     * and a failure on one company never stops the rest.
+     */
+    async importSeed(companies: SeedCompany[]): Promise<SeedImportResult[]> {
+      const results: SeedImportResult[] = [];
+      for (const c of companies) {
+        try {
+          const added = await this.addCompany({
+            name: c.name,
+            careersUrl: c.boardUrl,
+            segment: c.segment,
+            ...(c.priority && { priority: c.priority }),
+          });
+          results.push({
+            name: c.name,
+            boards: added.boards.map((b) => ({
+              provider: b.provider,
+              boardKey: b.boardKey,
+              outcome: b.outcome,
+              jobCount: b.jobCount,
+            })),
+            note: added.pageError ?? added.hint ?? added.boards.find((b) => b.message)?.message ?? null,
+          });
+        } catch (err) {
+          results.push({
+            name: c.name,
+            boards: [],
+            note: `Failed: ${err instanceof Error ? err.message : String(err)}`,
+          });
+        }
+      }
+      return results;
+    },
+
     async listCompanies(): Promise<CompanySummary[]> {
       const rows = await repository.listCompaniesWithBoards();
       return rows.map((c) => ({
@@ -234,15 +271,4 @@ function describePageError(err: HttpError): string {
   }
   if (err instanceof HttpStatusError) return `The careers page returned HTTP ${err.status}.`;
   return `The careers page couldn't be fetched right now: ${err.message}`;
-}
-
-function blindSpotReason(provider: AtsProvider): string {
-  switch (provider) {
-    case "smartrecruiters":
-      return "SmartRecruiters' API host disallows automated access in robots.txt, so we don't poll it (ADR 0005).";
-    case "workday":
-      return "Workday has no official public job API. Support via published sitemaps is planned for Phase 5.";
-    default:
-      return "There's no public job feed we can use for this provider yet. It's tracked as a known blind spot.";
-  }
 }

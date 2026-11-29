@@ -185,3 +185,48 @@ describe("registry module", () => {
     expect((await addCompany(body)).status).toBe(400);
   });
 });
+
+describe("registry seed import", () => {
+  let schema: TestSchema;
+
+  beforeAll(async () => {
+    schema = await createTestSchema({ migrate: true });
+  });
+  afterAll(async () => {
+    await schema.drop();
+  });
+
+  it("verifies every board, reports failures, and never lets one failure stop the rest", async () => {
+    const http = createFakeHttp({
+      "https://boards-api.greenhouse.io/v1/boards/stripe/jobs": JSON.stringify({ jobs: [{}], meta: { total: 771 } }),
+      "https://api.ashbyhq.com/posting-api/job-board/flaky": new TransientHttpError("HTTP 503", "x", 503, null),
+    });
+    const service = createRegistryService({ repository: createRegistryRepository(schema.db), http, now: () => NOW });
+
+    const results = await service.importSeed([
+      { name: "Stripe", segment: "mnc_india", boardUrl: "https://boards.greenhouse.io/stripe" },
+      { name: "Typo Co", segment: "indian", boardUrl: "https://jobs.lever.co/no-such-site" },
+      { name: "Flaky Co", segment: "remote_first", boardUrl: "https://jobs.ashbyhq.com/flaky" },
+      { name: "Swiggy", segment: "indian", boardUrl: "https://careers.smartrecruiters.com/SWIGGY" },
+      { name: "Nobody", segment: "indian", boardUrl: "https://plain.example.com/careers" }, // unknown URL: fetch -> 404
+    ]);
+
+    expect(results.map((r) => [r.name, r.boards.map((b) => b.outcome)])).toEqual([
+      ["Stripe", ["verified"]],
+      ["Typo Co", ["not_found"]], // 404 on both the global and EU instances: not saved
+      ["Flaky Co", ["unreachable"]],
+      ["Swiggy", ["not_pollable"]], // a known blind spot, recorded without contacting SmartRecruiters
+      ["Nobody", []],
+    ]);
+    expect(results[0]?.boards[0]?.jobCount).toBe(771);
+    expect(results[4]?.note).toMatch(/HTTP 404/);
+
+    const saved = await createRegistryService({
+      repository: createRegistryRepository(schema.db),
+      http,
+      now: () => NOW,
+    }).listCompanies();
+    expect(saved.find((c) => c.name === "Typo Co")?.boards).toEqual([]);
+    expect(saved.find((c) => c.name === "Stripe")?.segment).toBe("mnc_india");
+  });
+});

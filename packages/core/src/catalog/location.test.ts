@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyLocationFit,
   countryCodeOf,
+  describeLocations,
   parseLocationText,
   withStructuredHints,
   type LocationFit,
@@ -135,5 +136,28 @@ describe("parseLocationText", () => {
     expect(parseLocationText("Manipal").locations).toEqual([
       { raw: "Manipal", city: null, region: null, countryCode: null },
     ]);
+  });
+});
+
+describe("describeLocations", () => {
+  it.each([
+    ["Bengaluru; Mumbai", "Bengaluru, Mumbai"],
+    ["Remote, India", "Remote (India)"],
+    ["Hybrid - Pune", "Hybrid · Pune"],
+    ["Anywhere", "Remote (anywhere)"],
+    ["Remote, APAC", "Remote (APAC)"],
+    ["Remote", "Remote"],
+    ["", "Location not stated"],
+    ["Bengaluru; Mumbai; Pune; Hyderabad; Chennai", "Bengaluru, Mumbai, Pune, +2 more"],
+  ])("%j -> %j", (text, expected) => {
+    const p = parseLocationText(text);
+    expect(describeLocations(p.locations, p.workplaceType, p.remoteEligibility)).toBe(expected);
+  });
+
+  it("says whether a timezone restriction includes IST", () => {
+    expect(describeLocations([], "remote", { kind: "timezones", offsets: [1, 5.5, 8] })).toBe(
+      "Remote (IST-compatible hours)",
+    );
+    expect(describeLocations([], "remote", { kind: "timezones", offsets: [-8, -5] })).toBe("Remote (other timezones)");
   });
 });

@@ -1,0 +1,274 @@
+import { JobDetailSchema, JobListResponseSchema, SourcesResponseSchema, VisitResponseSchema } from "@jobhunter/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createHttpServer, type HttpServer } from "../../platform/http/server";
+import { createTestSchema, silentLogger, type TestSchema } from "../../test-support/database";
+import { createRegistryRepository } from "../registry/registry.repository";
+import { createCatalogRepository, type PostingInput } from "./catalog.repository";
+import { registerJobsController } from "./jobs.controller";
+import { createJobsRepository } from "./jobs.repository";
+import { createJobsService } from "./jobs.service";
+
+const T0 = new Date("2026-11-29T10:00:00.000Z");
+const HOST = "127.0.0.1:4870";
+const ORIGIN = "http://127.0.0.1:4870";
+const hours = (n: number) => new Date(T0.getTime() + n * 3_600_000);
+
+let n = 0;
+const posting = (over: Partial<PostingInput>): PostingInput => ({
+  companyId: null,
+  companyName: "Acme",
+  title: "Software Engineer I",
+  normalizedTitle: "software engineer i",
+  descriptionHtml: "<p>Build things</p>",
+  descriptionText: "Build things",
+  locations: [{ raw: "Bengaluru", city: "Bengaluru", region: null, countryCode: "IN" }],
+  workplaceType: null,
+  remoteEligibility: null,
+  employmentType: "full_time",
+  compensation: null,
+  locationFit: "india",
+  postedAt: null,
+  expiresAt: null,
+  applyUrl: `https://jobs.lever.co/acme/${++n}`,
+  canonicalUrl: null,
+  ats: { provider: "lever", boardKey: "acme", jobId: String(n) },
+  isLead: false,
+  contentHash: `h${n}`,
+  ...over,
+});
+
+describe("jobs API (read side, against Postgres)", () => {
+  let schema: TestSchema;
+  let app: HttpServer;
+  let clock = T0;
+
+  beforeAll(async () => {
+    schema = await createTestSchema({ migrate: true });
+    const catalog = createCatalogRepository(schema.db);
+    const registry = createRegistryRepository(schema.db);
+
+    // Companies: one polled, one stuck on Workday, one with no board at all.
+    const acme = await registry.upsertCompany({ name: "Acme", normalizedName: "acme" });
+    const nvidia = await registry.upsertCompany({ name: "NVIDIA", normalizedName: "nvidia" });
+    await registry.upsertCompany({ name: "Eternal", normalizedName: "eternal" });
+    const board = await registry.upsertBoard({
+      companyId: acme.id,
+      provider: "lever",
+      boardKey: "acme",
+      region: "global",
+      detectedFrom: "t",
+    });
+    await registry.upsertBoard({
+      companyId: nvidia.id,
+      provider: "workday",
+      boardKey: "nvidia.wd5/Ext",
+      region: "global",
+      detectedFrom: "t",
+    });
+
+    const leverTarget = await catalog.upsertTarget(
+      {
+        connectorId: "lever",
+        atsBoardId: board.id,
+        config: { boardKey: "acme" },
+        label: "Acme · lever",
+        intervalMinutes: 120,
+      },
+      T0,
+    );
+    const feedTarget = await catalog.upsertTarget(
+      {
+        connectorId: "himalayas",
+        atsBoardId: null,
+        config: { query: "x" },
+        label: "Himalayas · x",
+        intervalMinutes: 240,
+      },
+      T0,
+    );
+    await catalog.recordTargetSuccess(leverTarget.id, hours(-1), hours(1));
+    // The feed hasn't succeeded for two days: it should show as stale.
+    await catalog.recordTargetSuccess(feedTarget.id, hours(-48), hours(1));
+
+    const add = async (
+      p: PostingInput,
+      at: Date,
+      target = leverTarget.id,
+      attribution: { label: string; href: string } | null = null,
+    ) => {
+      const { id } = await catalog.upsertPosting(
+        { ...p, companyId: p.companyName === "Acme" ? acme.id : null },
+        at,
+        null,
+      );
+      const rawId = await catalog.insertRawRecord(target, `x${id}`, `h${id}`, "{}", at);
+      await catalog.upsertListing(
+        {
+          postingId: id,
+          targetId: target,
+          externalId: `x${id}`,
+          rawId,
+          matchMethod: "ats_identity",
+          sourceUrl: p.applyUrl,
+          applyVia: attribution ? "source_link" : "employer",
+          attribution,
+        },
+        at,
+      );
+      return id;
+    };
+    await add(posting({ title: "Software Engineer I", descriptionText: "Go and Kafka payments" }), hours(-30));
+    await add(
+      posting({
+        title: "Backend Developer",
+        locationFit: "remote_india",
+        workplaceType: "remote",
+        locations: [{ raw: "India", city: null, region: null, countryCode: "IN" }],
+      }),
+      hours(-2),
+    );
+    await add(
+      posting({ title: "SDE-1 (Remote)", locationFit: "unknown", workplaceType: "remote", locations: [] }),
+      hours(-1),
+    );
+    await add(
+      posting({
+        title: "Staff Engineer",
+        locationFit: "mismatch",
+        locations: [{ raw: "San Francisco", city: "San Francisco", region: null, countryCode: "US" }],
+      }),
+      hours(-1),
+    );
+    await add(posting({ title: "Account Executive" }), hours(-1));
+    await add(
+      posting({
+        title: "Frontend Engineer",
+        companyName: "Spreetail",
+        ats: null,
+        canonicalUrl: "https://himalayas.app/companies/s/jobs/fe",
+        applyUrl: "https://himalayas.app/companies/s/jobs/fe?utm_source=api",
+        locationFit: "remote_india",
+        workplaceType: "remote",
+        remoteEligibility: { kind: "countries", countries: ["IN"] },
+        locations: [{ raw: "India", city: null, region: null, countryCode: "IN" }],
+      }),
+      hours(-0.5),
+      feedTarget.id,
+      { label: "Himalayas", href: "https://himalayas.app" },
+    );
+
+    app = createHttpServer({
+      log: silentLogger,
+      policy: { allowedHosts: new Set([HOST]), allowedOrigins: new Set([ORIGIN]) },
+    });
+    registerJobsController(app, createJobsService({ repository: createJobsRepository(schema.db), now: () => clock }));
+    await app.ready();
+  });
+  afterAll(async () => {
+    await app.close();
+    await schema.drop();
+  });
+
+  const list = async (qs = "") => {
+    const res = await app.inject({ method: "GET", url: `/api/jobs${qs}`, headers: { host: HOST } });
+    expect(res.statusCode).toBe(200);
+    return JobListResponseSchema.parse(res.json());
+  };
+  const titles = (r: { jobs: { title: string }[] }) => r.jobs.map((j) => j.title);
+
+  it("by default shows India, remote-India and unknown jobs, newest first, and counts hidden mismatches", async () => {
+    const r = await list();
+    expect(titles(r)).toEqual(["Frontend Engineer", "SDE-1 (Remote)", "Backend Developer", "Software Engineer I"]);
+    expect(r.fitCounts).toEqual({ india: 1, remote_india: 2, unknown: 1, mismatch: 1 }); // the mismatch is visible as a count
+    expect(r.total).toBe(4);
+    expect(r.totalAllRoles).toBe(5); // "Account Executive" is hidden by the visible engineering toggle
+  });
+
+  it("shows every role when the engineering toggle is off, and mismatches when asked", async () => {
+    expect(titles(await list("?engineeringOnly=false"))).toContain("Account Executive");
+    expect(titles(await list("?fit=mismatch"))).toEqual(["Staff Engineer"]);
+  });
+
+  it("searches title, company and description", async () => {
+    expect(titles(await list("?q=kafka"))).toEqual(["Software Engineer I"]);
+    expect(titles(await list("?q=spreetail"))).toEqual(["Frontend Engineer"]);
+  });
+
+  it("shows only jobs first seen since the last visit in the 'new' view", async () => {
+    expect(titles(await list(`?view=new&since=${encodeURIComponent(hours(-1.5).toISOString())}`))).toEqual([
+      "Frontend Engineer",
+      "SDE-1 (Remote)",
+    ]);
+  });
+
+  it("labels locations for scanning and carries source attribution", async () => {
+    const r = await list();
+    const fe = r.jobs.find((j) => j.title === "Frontend Engineer");
+    expect(fe).toMatchObject({ locationLabel: "Remote (India)", companyName: "Spreetail", companyId: null });
+    expect(fe?.sources).toEqual([
+      {
+        label: "Himalayas · x",
+        connector: "himalayas",
+        attribution: { label: "Himalayas", href: "https://himalayas.app" },
+      },
+    ]);
+    // Apply keeps the source's link, as its terms require.
+    expect(fe?.applyUrl).toBe("https://himalayas.app/companies/s/jobs/fe?utm_source=api");
+  });
+
+  it("returns a job's detail with provenance, and 404 for unknown ids", async () => {
+    const id = (await list("?q=kafka")).jobs[0]!.id;
+    const res = await app.inject({ method: "GET", url: `/api/jobs/${id}`, headers: { host: HOST } });
+    const job = JobDetailSchema.parse(res.json());
+    expect(job).toMatchObject({ status: "open", descriptionHtml: "<p>Build things</p>", employmentType: "full_time" });
+    expect(job.listings).toEqual([
+      expect.objectContaining({ label: "Acme · lever", applyVia: "employer", removedAt: null }),
+    ]);
+
+    expect((await app.inject({ method: "GET", url: "/api/jobs/999999", headers: { host: HOST } })).statusCode).toBe(
+      404,
+    );
+    expect((await app.inject({ method: "GET", url: "/api/jobs/abc", headers: { host: HOST } })).statusCode).toBe(400);
+  });
+
+  it("rejects a malformed query instead of guessing", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/jobs?fit=everywhere", headers: { host: HOST } });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("keeps 'new since your last visit' stable within a visit and moves it on the next one", async () => {
+    const visit = async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/visits",
+        headers: { host: HOST, origin: ORIGIN, "content-type": "application/json" },
+        payload: "{}",
+      });
+      expect(res.statusCode).toBe(200);
+      return VisitResponseSchema.parse(res.json()).since;
+    };
+    clock = hours(0);
+    expect(await visit()).toBeNull(); // first visit ever
+    clock = hours(0.2);
+    expect(await visit()).toBeNull(); // a refresh is the same visit
+    clock = hours(5);
+    expect(await visit()).toBe(hours(0.2).toISOString()); // a new visit: new since the last one
+    clock = hours(5.1);
+    expect(await visit()).toBe(hours(0.2).toISOString());
+  });
+
+  it("reports source health, staleness and blind spots", async () => {
+    clock = T0;
+    const res = await app.inject({ method: "GET", url: "/api/sources", headers: { host: HOST } });
+    const s = SourcesResponseSchema.parse(res.json());
+    expect(s.sources.map((x) => [x.label, x.health, x.stale, x.openJobs])).toEqual([
+      ["Acme · lever", "ok", false, 5],
+      ["Himalayas · x", "ok", true, 1], // last success 48 h ago
+    ]);
+    expect(s.blindSpots.map((b) => [b.companyName, b.provider])).toEqual([
+      ["Eternal", null],
+      ["NVIDIA", "workday"],
+    ]);
+    expect(s.blindSpots[1]?.reason).toMatch(/Workday has no official public job API/);
+  });
+});

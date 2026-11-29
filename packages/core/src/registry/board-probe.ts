@@ -13,6 +13,20 @@ export function isPollable(provider: AtsProvider): provider is PollableProvider 
   return (POLLABLE_PROVIDERS as readonly string[]).includes(provider);
 }
 
+/** Why we can't poll a provider, in words for the UI. */
+export function blindSpotReason(provider: AtsProvider | null): string {
+  switch (provider) {
+    case null:
+      return "No ATS board found. The careers page may load jobs with JavaScript. Add a job or board link.";
+    case "smartrecruiters":
+      return "SmartRecruiters' API host disallows automated access in robots.txt, so we don't poll it (ADR 0005).";
+    case "workday":
+      return "Workday has no official public job API. Support via published sitemaps is planned for Phase 5.";
+    default:
+      return "There's no public job feed we can use for this provider yet. It's tracked as a known blind spot.";
+  }
+}
+
 export interface PollableBoard {
   provider: PollableProvider;
   boardKey: string;

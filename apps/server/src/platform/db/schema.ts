@@ -16,6 +16,13 @@ export interface Database {
   raw_job_record: RawJobRecordTable;
   job_posting: JobPostingTable;
   job_posting_source: JobPostingSourceTable;
+  ui_state: UiStateTable;
+}
+
+export interface UiStateTable {
+  key: string;
+  value: JSONColumnType<Record<string, unknown>>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
 }
 
 /** Timestamp with a database default: optional on insert. */

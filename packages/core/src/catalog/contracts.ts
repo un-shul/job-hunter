@@ -1,0 +1,125 @@
+import { z } from "zod";
+import { CompensationSchema, NormalizedLocationSchema, RemoteEligibilitySchema } from "./job";
+
+/** API contracts for jobs, visits and sources. Shared by the server (validation) and the UI. */
+
+export const LocationFitSchema = z.enum(["india", "remote_india", "unknown", "mismatch"]);
+
+/** Recall first (ADR 0004): by default, show everything except certain mismatches. */
+export const DEFAULT_FITS = ["india", "remote_india", "unknown"] as const;
+
+/** "india,unknown" -> ["india", "unknown"], as query strings carry it. */
+const FitListSchema = z
+  .string()
+  .transform((s) =>
+    s
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(LocationFitSchema).min(1));
+
+export const JobListQuerySchema = z.object({
+  /** "new": first seen after `since`. "all": every open job. */
+  view: z.enum(["new", "all"]).default("all"),
+  since: z.iso.datetime().optional(),
+  fit: FitListSchema.default([...DEFAULT_FITS]),
+  q: z.string().trim().max(200).optional(),
+  companyId: z.coerce.number().int().positive().optional(),
+  /** A visible, user-controlled title filter. Off means every role. */
+  engineeringOnly: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type JobListQuery = z.infer<typeof JobListQuerySchema>;
+
+export const JobSourceRefSchema = z.object({
+  label: z.string(),
+  connector: z.string(),
+  attribution: z.object({ label: z.string(), href: z.string() }).nullable(),
+});
+
+export const JobSummarySchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  companyName: z.string(),
+  companyId: z.number().int().nullable(),
+  locationLabel: z.string(),
+  locationFit: LocationFitSchema,
+  workplaceType: z.enum(["onsite", "hybrid", "remote"]).nullable(),
+  firstSeenAt: z.iso.datetime(),
+  postedAt: z.iso.datetime().nullable(),
+  applyUrl: z.string(),
+  sources: z.array(JobSourceRefSchema),
+});
+export type JobSummary = z.infer<typeof JobSummarySchema>;
+
+export const JobListResponseSchema = z.object({
+  jobs: z.array(JobSummarySchema),
+  /** Matching jobs for the current filters, before pagination. */
+  total: z.number().int(),
+  /** The same filters without the engineering-only toggle, so the UI can say "showing X of Y". */
+  totalAllRoles: z.number().int(),
+  /** Counts per location fit for the current search, so hidden mismatches are visible, never silent. */
+  fitCounts: z.record(LocationFitSchema, z.number().int()),
+});
+export type JobListResponse = z.infer<typeof JobListResponseSchema>;
+
+export const JobDetailSchema = JobSummarySchema.extend({
+  status: z.enum(["open", "closed"]),
+  descriptionHtml: z.string().nullable(),
+  locations: z.array(NormalizedLocationSchema),
+  remoteEligibility: RemoteEligibilitySchema.nullable(),
+  employmentType: z.string().nullable(),
+  compensation: CompensationSchema.nullable(),
+  lastSeenAt: z.iso.datetime(),
+  closedAt: z.iso.datetime().nullable(),
+  listings: z.array(
+    JobSourceRefSchema.extend({
+      sourceUrl: z.string().nullable(),
+      applyVia: z.enum(["employer", "source_link"]),
+      firstSeenAt: z.iso.datetime(),
+      lastSeenAt: z.iso.datetime(),
+      removedAt: z.iso.datetime().nullable(),
+    }),
+  ),
+});
+export type JobDetail = z.infer<typeof JobDetailSchema>;
+
+export const VisitResponseSchema = z.object({
+  /** Start of "New since your last visit". Null on the very first visit. */
+  since: z.iso.datetime().nullable(),
+});
+
+export const SourceStatusSchema = z.object({
+  id: z.number().int(),
+  label: z.string(),
+  connector: z.string(),
+  health: z.enum(["unknown", "ok", "failing", "blocked"]),
+  enabled: z.boolean(),
+  intervalMinutes: z.number().int(),
+  lastOkAt: z.iso.datetime().nullable(),
+  lastRunAt: z.iso.datetime().nullable(),
+  nextRunAt: z.iso.datetime(),
+  lastError: z.string().nullable(),
+  consecutiveFailures: z.number().int(),
+  /** True when the last success is older than a day (or there's never been one). */
+  stale: z.boolean(),
+  openJobs: z.number().int(),
+});
+
+export const BlindSpotSchema = z.object({
+  companyId: z.number().int(),
+  companyName: z.string(),
+  provider: z.string().nullable(),
+  reason: z.string(),
+});
+
+export const SourcesResponseSchema = z.object({
+  sources: z.array(SourceStatusSchema),
+  blindSpots: z.array(BlindSpotSchema),
+});
+export type SourcesResponse = z.infer<typeof SourcesResponseSchema>;

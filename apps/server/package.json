@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/main.ts",
-    "start": "tsx src/main.ts",
+    "start": "NODE_ENV=production tsx src/main.ts",
     "db:migrate": "tsx src/scripts/migrate.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "seed": "tsx src/scripts/seed-companies.ts"
   },
   "dependencies": {
+    "@fastify/static": "^10.1.12",
     "@jobhunter/core": "*",
     "fastify": "^5.12.8",
     "kysely": "^0.29.9",

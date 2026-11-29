@@ -6,7 +6,7 @@ A personal, local-first job-search tool. It finds every relevant newly posted so
 - Decisions: [docs/adr/](docs/adr/)
 - Source research, with links and what couldn't be verified: [docs/research/](docs/research/)
 
-**Status:** Phase 0 (foundations) is done. Phase 1 (discovery) is next.
+**Status:** Phase 1 (discovery) is done: Greenhouse, Lever, Ashby and Himalayas are polled on a schedule, and the jobs UI is live. Phase 2 (search profile and ranking) is next. Progress and decisions: [docs/plans/phase-1-discovery.md](docs/plans/phase-1-discovery.md).
 
 ## Setup (macOS)
 
@@ -20,17 +20,26 @@ brew services start postgresql@17
 # 2. Dependencies (Node 22.12+)
 npm install
 
-# 3. Run the API, workers and UI. Migrations apply automatically on start.
-npm run dev
+# 3. Load the verified company seed list (each board is checked against its live API)
+npm run seed
+
+# 4. Use it: builds the UI, then serves the app and runs the pollers
+npm start
 ```
 
-Open http://127.0.0.1:5173. The health card should show the database, job queue and workers as healthy within a few seconds.
+Open **http://127.0.0.1:4870**. Polling runs while the app is running. It catches up when you start it again after your Mac has been asleep or the app was closed.
+
+- **Jobs** opens on *New since your last visit*. Filters show what they hide: mismatched locations and non-engineering roles are counts you can click, never silently dropped.
+- **Companies:** add any company by pasting its careers page, ATS board or a job link.
+- **Sources:** when every board and feed last answered, what failed, and known blind spots.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Server (API + workers, auto-reload) and Vite UI |
+| `npm start` | Build the UI and run the app on http://127.0.0.1:4870 (daily use) |
+| `npm run dev` | Development: server with auto-reload, plus the Vite UI on http://127.0.0.1:5173 |
+| `npm run seed` | Import or refresh `apps/server/seed/companies.json`. Safe to re-run. |
 | `npm run db:migrate` | Apply pending SQL migrations without starting the server |
 | `npm test` | Unit and integration tests. Integration tests use the `jobhunter_test` database. |
 | `npm run check` | Everything CI would run: typecheck, lint, format, architecture rules, tests |
