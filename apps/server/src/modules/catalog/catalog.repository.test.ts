@@ -18,47 +18,62 @@ describe("catalog repository", () => {
   });
 
   it("upserts targets by connector + config, regardless of key order", async () => {
-    const a = await repo.upsertTarget({
-      connectorId: "himalayas",
-      atsBoardId: null,
-      config: { country: "IN", query: "software engineer" },
-      label: "Himalayas: India",
-      intervalMinutes: 480,
-    });
-    const b = await repo.upsertTarget({
-      connectorId: "himalayas",
-      atsBoardId: null,
-      config: { query: "software engineer", country: "IN" },
-      label: "Himalayas: India (renamed)",
-      intervalMinutes: 360,
-    });
+    const a = await repo.upsertTarget(
+      {
+        connectorId: "himalayas",
+        atsBoardId: null,
+        config: { country: "IN", query: "software engineer" },
+        label: "Himalayas: India",
+        intervalMinutes: 480,
+      },
+      T0,
+    );
+    const b = await repo.upsertTarget(
+      {
+        connectorId: "himalayas",
+        atsBoardId: null,
+        config: { query: "software engineer", country: "IN" },
+        label: "Himalayas: India (renamed)",
+        intervalMinutes: 360,
+      },
+      T0,
+    );
     expect(b.id).toBe(a.id);
     expect(b).toMatchObject({ label: "Himalayas: India (renamed)", interval_minutes: 360 });
     expect(b.config).toEqual({ country: "IN", query: "software engineer" });
   });
 
   it("lists only enabled targets that are due, oldest first", async () => {
-    const due = await repo.upsertTarget({
-      connectorId: "t",
-      atsBoardId: null,
-      config: { n: 1 },
-      label: "due",
-      intervalMinutes: 60,
-    });
-    const later = await repo.upsertTarget({
-      connectorId: "t",
-      atsBoardId: null,
-      config: { n: 2 },
-      label: "later",
-      intervalMinutes: 60,
-    });
-    const disabled = await repo.upsertTarget({
-      connectorId: "t",
-      atsBoardId: null,
-      config: { n: 3 },
-      label: "off",
-      intervalMinutes: 60,
-    });
+    const due = await repo.upsertTarget(
+      {
+        connectorId: "t",
+        atsBoardId: null,
+        config: { n: 1 },
+        label: "due",
+        intervalMinutes: 60,
+      },
+      T0,
+    );
+    const later = await repo.upsertTarget(
+      {
+        connectorId: "t",
+        atsBoardId: null,
+        config: { n: 2 },
+        label: "later",
+        intervalMinutes: 60,
+      },
+      T0,
+    );
+    const disabled = await repo.upsertTarget(
+      {
+        connectorId: "t",
+        atsBoardId: null,
+        config: { n: 3 },
+        label: "off",
+        intervalMinutes: 60,
+      },
+      T0,
+    );
     await schema.db
       .updateTable("source_target")
       .set({ next_run_at: minutes(-5) })
@@ -82,13 +97,16 @@ describe("catalog repository", () => {
   });
 
   it("records a run's lifecycle and the target's health", async () => {
-    const target = await repo.upsertTarget({
-      connectorId: "t",
-      atsBoardId: null,
-      config: { n: 10 },
-      label: "x",
-      intervalMinutes: 120,
-    });
+    const target = await repo.upsertTarget(
+      {
+        connectorId: "t",
+        atsBoardId: null,
+        config: { n: 10 },
+        label: "x",
+        intervalMinutes: 120,
+      },
+      T0,
+    );
     const runId = await repo.startRun(target.id, T0);
     await repo.finishRun(runId, {
       status: "succeeded",

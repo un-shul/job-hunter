@@ -21,7 +21,13 @@ export interface JobSourceConnector<Config, Cursor = never> {
   fetchPage(ctx: FetchContext, config: Config, cursor: Cursor | null): Promise<FetchPage<Cursor>>;
 
   /** Pure: raw payload to normalized job. It can be re-run over stored raw records when normalization improves. */
-  normalize(record: RawRecord, config: Config): NormalizeResult;
+  normalize(record: RawRecord, config: Config, context: NormalizeContext): NormalizeResult;
+}
+
+/** What the platform knows that the payload may not, for example the registry's name for the company. */
+export interface NormalizeContext {
+  /** The company as named in the registry, e.g. "Razorpay" rather than "Razorpay Software Private Limited". */
+  companyName: string | null;
 }
 
 export interface SourceCapabilities {

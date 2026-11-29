@@ -99,6 +99,29 @@ export function createRegistryRepository(db: Db) {
       return existing;
     },
 
+    /** Boards currently verified (health "ok"), for companies that aren't excluded. */
+    async listHealthyBoardsWithCompany() {
+      return db
+        .selectFrom("ats_board as b")
+        .innerJoin("company as c", "c.id", "b.company_id")
+        .selectAll("b")
+        .select(["c.name as company_name", "c.priority as company_priority"])
+        .where("b.health", "=", "ok")
+        .where("c.excluded", "=", false)
+        .orderBy("b.id")
+        .execute();
+    },
+
+    async getBoardWithCompany(boardId: number) {
+      return db
+        .selectFrom("ats_board as b")
+        .innerJoin("company as c", "c.id", "b.company_id")
+        .selectAll("b")
+        .select(["c.name as company_name"])
+        .where("b.id", "=", boardId)
+        .executeTakeFirst();
+    },
+
     async markBoardVerified(boardId: number, at: Date): Promise<void> {
       await db
         .updateTable("ats_board")

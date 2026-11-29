@@ -17,6 +17,7 @@ import {
   type CompanySummary,
   type DetectedBoard,
   type HttpPort,
+  type PollableProvider,
 } from "@jobhunter/core";
 import { ZodError } from "zod";
 import type { BoardRow, CompanyRow, RegistryRepository } from "./registry.repository";
@@ -169,10 +170,51 @@ export function createRegistryService({ repository, http, now }: RegistryService
         }),
       }));
     },
+
+    /** Verified boards we can poll. The catalog turns each one into a poll target. */
+    async listPollableBoards(): Promise<PollableBoardInfo[]> {
+      const rows = await repository.listHealthyBoardsWithCompany();
+      return rows.flatMap((b) => {
+        const provider = AtsProviderSchema.parse(b.provider);
+        if (!isPollable(provider)) return [];
+        return [
+          {
+            boardId: b.id,
+            companyId: b.company_id,
+            companyName: b.company_name,
+            priority: b.company_priority,
+            provider,
+            boardKey: b.board_key,
+            region: b.region,
+          },
+        ];
+      });
+    },
+
+    /** What ingestion needs to know about a board's company. */
+    async boardContext(boardId: number): Promise<{ companyId: number; companyName: string } | null> {
+      const board = await repository.getBoardWithCompany(boardId);
+      return board ? { companyId: board.company_id, companyName: board.company_name } : null;
+    },
+
+    /** Polling learned something about a board: it answered (ok), it's gone (404) or it blocks us. */
+    async recordBoardHealth(boardId: number, health: "ok" | "gone" | "blocked"): Promise<void> {
+      await repository.setBoardHealth(boardId, health, now());
+    },
   };
 }
 
 export type RegistryService = ReturnType<typeof createRegistryService>;
+
+export interface PollableBoardInfo {
+  boardId: number;
+  companyId: number;
+  companyName: string;
+  priority: "normal" | "high";
+  provider: PollableProvider;
+  boardKey: string;
+  region: "global" | "eu";
+}
 
 function describePageError(err: HttpError): string {
   if (err instanceof BlockedError) {

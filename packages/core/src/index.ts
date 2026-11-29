@@ -1,4 +1,8 @@
+export * from "./catalog/html";
+export * from "./catalog/identity";
 export * from "./catalog/job";
+export * from "./catalog/location";
+export * from "./catalog/schedule";
 export * from "./registry/ats-provider";
 export * from "./registry/board-probe";
 export * from "./registry/company-name";
@@ -6,5 +10,6 @@ export * from "./registry/contracts";
 export * from "./registry/detect";
 export * from "./registry/errors";
 export * from "./sources/connector";
+export * from "./sources/greenhouse";
 export * from "./sources/http";
 export * from "./system/health";

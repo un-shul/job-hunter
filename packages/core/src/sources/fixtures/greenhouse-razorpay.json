@@ -1,0 +1,190 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited/jobs/4757678005",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "employment": "employment_required",
+      "internal_job_id": 4464862005,
+      "location": {
+        "name": "Bengaluru"
+      },
+      "metadata": [
+        {
+          "id": 4731492005,
+          "name": "Job Location",
+          "value": ["Bengaluru"],
+          "value_type": "multi_select"
+        },
+        {
+          "id": 9708137005,
+          "name": "Job Location ( Base Location )",
+          "value": "Bengaluru",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 4757678005,
+      "updated_at": "2026-11-26T01:04:36-05:00",
+      "requisition_id": "14991",
+      "title": "Associate, Business Operations",
+      "company_name": "Razorpay Software Private Limited",
+      "first_published": "2026-11-26T01:04:36-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Razorpay is one of India’s leading full-stack financial technology companies, powering the way businesses move, manage, and grow money. Founded in 2014 by Harshil Mathur and Shashank Kumar with a simple vision - to simplify payments for Indian businesses - we’ve since grown into a fintech powerhouse driving India’s digital payment revolution.&lt;/p&gt;",
+      "departments": [
+        {
+          "id": 4021994005,
+          "name": "Banking Alliances",
+          "child_ids": [],
+          "parent_id": 4021993005
+        }
+      ],
+      "offices": [
+        {
+          "id": 4024233005,
+          "name": "EngageHQ",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited/jobs/4730552005",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "employment": "employment_required",
+      "internal_job_id": 4452812005,
+      "location": {
+        "name": "Malaysia"
+      },
+      "metadata": [
+        {
+          "id": 4731492005,
+          "name": "Job Location",
+          "value": ["Malaysia"],
+          "value_type": "multi_select"
+        },
+        {
+          "id": 9708137005,
+          "name": "Job Location ( Base Location )",
+          "value": "Malaysia",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 4730552005,
+      "updated_at": "2026-09-28T07:02:10-04:00",
+      "requisition_id": "14667",
+      "title": "DevOps Enginer",
+      "company_name": "Razorpay Software Private Limited",
+      "first_published": "2026-09-03T05:17:10-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Razorpay is one of India’s leading full-stack financial technology companies, powering the way businesses move, manage, and grow money. Founded in 2014 by Harshil Mathur and Shashank Kumar with a simple vision - to simplify payments for Indian businesses - we’ve since grown into a fintech powerhouse driving India’s digital payment revolution.&lt;/p&gt;",
+      "departments": [
+        {
+          "id": 4024810005,
+          "name": "DevOps",
+          "child_ids": [],
+          "parent_id": 4024806005
+        }
+      ],
+      "offices": [
+        {
+          "id": 4020546005,
+          "name": "Curlec",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited/jobs/4754975005",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "employment": "employment_required",
+      "internal_job_id": 4464060005,
+      "location": {
+        "name": "Bengaluru; Mumbai"
+      },
+      "metadata": [
+        {
+          "id": 4731492005,
+          "name": "Job Location",
+          "value": ["Mumbai"],
+          "value_type": "multi_select"
+        },
+        {
+          "id": 9708137005,
+          "name": "Job Location ( Base Location )",
+          "value": "Bengaluru",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 4754975005,
+      "updated_at": "2026-11-18T04:31:33-05:00",
+      "requisition_id": "14976",
+      "title": "Senior Manager, Banking Alliances",
+      "company_name": "Razorpay Software Private Limited",
+      "first_published": "2026-11-18T04:31:33-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Razorpay is one of India’s leading full-stack financial technology companies, powering the way businesses move, manage, and grow money. Founded in 2014 by Harshil Mathur and Shashank Kumar with a simple vision - to simplify payments for Indian businesses - we’ve since grown into a fintech powerhouse driving India’s digital payment revolution.&lt;/p&gt;",
+      "departments": [
+        {
+          "id": 4021994005,
+          "name": "Banking Alliances",
+          "child_ids": [],
+          "parent_id": 4021993005
+        }
+      ],
+      "offices": [
+        {
+          "id": 4009557005,
+          "name": "RazorpayX",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    }
+  ],
+  "meta": {
+    "total": 3
+  }
+}

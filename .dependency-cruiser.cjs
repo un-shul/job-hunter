@@ -64,9 +64,11 @@ module.exports = {
     },
     {
       name: "no-foreign-repository",
-      comment: "A module uses only its own repository. Other modules are reached through their service.",
+      comment:
+        "A module uses only its own repository. Other modules are reached through their service. " +
+        "Test files are exempt: like main.ts, they are composition roots that wire modules together.",
       severity: "error",
-      from: { path: "^apps/server/src/modules/([^/]+)/" },
+      from: { path: "^apps/server/src/modules/([^/]+)/", pathNot: "\\.test\\.ts$" },
       to: { path: "\\.repository\\.ts$", pathNot: "^apps/server/src/modules/$1/" },
     },
     {

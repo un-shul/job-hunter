@@ -1,4 +1,7 @@
 import { loadConfig } from "./config";
+import { registerCatalogJobs } from "./modules/catalog/catalog.jobs";
+import { createCatalogRepository, type CatalogRepository } from "./modules/catalog/catalog.repository";
+import { createCatalogService } from "./modules/catalog/catalog.service";
 import { registerRegistryController } from "./modules/registry/registry.controller";
 import { createRegistryRepository } from "./modules/registry/registry.repository";
 import { createRegistryService } from "./modules/registry/registry.service";
@@ -36,9 +39,20 @@ async function main(): Promise<void> {
     now,
   });
   const registryService = createRegistryService({ repository: createRegistryRepository(db), http, now });
+  const catalogService = createCatalogService({
+    repository: createCatalogRepository(db),
+    // Unit of work: the service gets transactions without knowing about the database.
+    transaction: <T>(work: (repository: CatalogRepository) => Promise<T>) =>
+      db.transaction().execute((trx) => work(createCatalogRepository(trx))),
+    registry: registryService,
+    http,
+    now,
+    log,
+  });
 
   if (config.workersEnabled) {
     await registerSystemJobs(queue, systemService);
+    await registerCatalogJobs(queue, catalogService, log);
   }
 
   const app = createHttpServer({

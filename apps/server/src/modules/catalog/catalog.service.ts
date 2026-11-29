@@ -1,0 +1,282 @@
+import {
+  BlockedError,
+  canonicalizeUrl,
+  classifyLocationFit,
+  HttpStatusError,
+  htmlToText,
+  nextRunAt,
+  NormalizedJobSchema,
+  normalizeTitle,
+  stableStringify,
+  TransientHttpError,
+  type HttpPort,
+  type JobSourceConnector,
+  type RawRecord,
+  type RunOutcome,
+} from "@jobhunter/core";
+import { ZodError } from "zod";
+import { sha256Hex } from "../../platform/hash";
+import { sanitizeJobHtml } from "../../platform/html/sanitize";
+import type { Logger } from "../../platform/logger";
+import type { RegistryService } from "../registry/registry.service";
+import type { CatalogRepository, PostingInput, TargetRow } from "./catalog.repository";
+import { boardTargetConfig, CONNECTORS } from "./connectors";
+
+export interface CatalogServiceDeps {
+  repository: CatalogRepository;
+  /** Runs `work` in one database transaction, with a repository bound to it (unit of work). */
+  transaction: <T>(work: (repository: CatalogRepository) => Promise<T>) => Promise<T>;
+  registry: Pick<RegistryService, "listPollableBoards" | "boardContext" | "recordBoardHealth">;
+  http: HttpPort;
+  now: () => Date;
+  log: Logger;
+  connectors?: Readonly<Record<string, JobSourceConnector<unknown, unknown>>>;
+}
+
+export interface RunSummary {
+  targetId: number;
+  status: "succeeded" | "failed" | "blocked";
+  pages: number;
+  recordsSeen: number;
+  recordsChanged: number;
+  rejected: number;
+  jobsNew: number;
+  jobsClosed: number;
+  error: string | null;
+}
+
+/** Below this many active listings, an empty response is believable (a small board really emptied). */
+const EMPTY_LISTING_GUARD = 3;
+const POLL_INTERVAL_MINUTES = { normal: 120, high: 60 } as const;
+
+/**
+ * Discovery: turn verified boards into poll targets, and run one poll end to end:
+ * fetch -> raw (stored when changed) -> normalize -> validate -> sanitize -> analyse -> upsert by identity,
+ * then closure for complete snapshots.
+ */
+export function createCatalogService(deps: CatalogServiceDeps) {
+  const { repository, transaction, registry, http, now, log } = deps;
+  const connectors = deps.connectors ?? CONNECTORS;
+
+  async function ingestRecord(
+    target: TargetRow,
+    connector: JobSourceConnector<unknown, unknown>,
+    config: unknown,
+    record: RawRecord,
+    payload: { json: string; hash: string },
+    company: { companyId: number; companyName: string } | null,
+    at: Date,
+  ): Promise<"new" | "updated" | "rejected"> {
+    const { json: payloadJson, hash: contentHash } = payload;
+
+    const normalized = connector.normalize(record, config, { companyName: company?.companyName ?? null });
+    const valid = normalized.ok ? NormalizedJobSchema.safeParse(normalized.job) : null;
+    if (!valid?.success) {
+      // Keep the raw payload, so the failure can be investigated and re-normalized after a fix.
+      await repository.insertRawRecord(target.id, record.externalId, contentHash, payloadJson, at);
+      log.warn(
+        {
+          target: target.label,
+          externalId: record.externalId,
+          reason: normalized.ok ? valid?.error.message : normalized.reason,
+        },
+        "record rejected by normalization",
+      );
+      return "rejected";
+    }
+
+    const job = valid.data;
+    const descriptionHtml = job.descriptionHtml ? sanitizeJobHtml(job.descriptionHtml) : null;
+    // Identity, strongest first: the employer's ATS reference, else the canonical URL, else the listing itself.
+    const canonicalUrl = job.ats ? null : canonicalizeUrl(job.applyUrl);
+    const posting: PostingInput = {
+      companyId: company?.companyId ?? null,
+      companyName: job.companyName,
+      title: job.title,
+      normalizedTitle: normalizeTitle(job.title),
+      descriptionHtml,
+      descriptionText: descriptionHtml ? htmlToText(descriptionHtml) : null,
+      locations: job.locations,
+      workplaceType: job.workplaceType,
+      remoteEligibility: job.remoteEligibility,
+      employmentType: job.employmentType,
+      compensation: job.compensation,
+      locationFit: classifyLocationFit(job),
+      postedAt: job.postedAt,
+      applyUrl: job.applyUrl,
+      canonicalUrl,
+      ats: job.ats,
+      isLead: job.isLead,
+      contentHash: sha256Hex(stableStringify(job)),
+    };
+
+    // Raw record, posting and listing commit together. A crash can't leave a half-linked record.
+    return transaction(async (tx) => {
+      const rawId = await tx.insertRawRecord(target.id, record.externalId, contentHash, payloadJson, at);
+      const existingId =
+        job.ats || canonicalUrl ? null : await tx.findPostingIdForListing(target.id, record.externalId);
+      const { id, inserted } = await tx.upsertPosting(posting, at, existingId);
+      await tx.upsertListing(
+        {
+          postingId: id,
+          targetId: target.id,
+          externalId: record.externalId,
+          rawId,
+          matchMethod: job.ats ? "ats_identity" : canonicalUrl ? "canonical_url" : "source_record",
+          sourceUrl: job.applyUrl,
+          applyVia: connector.policy.applyVia,
+          attribution: connector.policy.attribution,
+        },
+        at,
+      );
+      return inserted ? "new" : "updated";
+    });
+  }
+
+  async function fail(
+    target: TargetRow,
+    runId: number,
+    summary: RunSummary,
+    outcome: Exclude<RunOutcome, "success">,
+    error: string,
+  ): Promise<RunSummary> {
+    const at = now();
+    const status = outcome === "blocked" ? "blocked" : "failed";
+    await repository.finishRun(runId, { ...summary, status, finishedAt: at, error });
+    await repository.recordTargetFailure(target.id, {
+      at,
+      error,
+      health: outcome === "blocked" ? "blocked" : "failing",
+      nextRunAt: nextRunAt(at, target.interval_minutes, outcome, target.consecutive_failures),
+    });
+    if (target.ats_board_id !== null && (outcome === "blocked" || outcome === "gone")) {
+      await registry.recordBoardHealth(target.ats_board_id, outcome);
+    }
+    log.warn({ target: target.label, outcome, error }, "poll failed");
+    return { ...summary, status, error };
+  }
+
+  return {
+    /** Every verified, pollable board gets exactly one poll target. Idempotent. */
+    async ensureTargets(): Promise<number> {
+      let ensured = 0;
+      for (const board of await registry.listPollableBoards()) {
+        const config = boardTargetConfig(board.provider, board);
+        if (!config || !connectors[board.provider]) continue;
+        await repository.upsertTarget(
+          {
+            connectorId: board.provider,
+            atsBoardId: board.boardId,
+            config,
+            label: `${board.companyName} · ${board.provider}`,
+            intervalMinutes: POLL_INTERVAL_MINUTES[board.priority],
+          },
+          now(),
+        );
+        ensured++;
+      }
+      return ensured;
+    },
+
+    async dueTargetIds(limit = 50): Promise<number[]> {
+      return (await repository.listDueTargets(now(), limit)).map((t) => t.id);
+    },
+
+    async runTarget(targetId: number): Promise<RunSummary> {
+      const target = await repository.getTarget(targetId);
+      if (!target) throw new Error(`No source target ${targetId}`);
+      const connector = connectors[target.connector_id];
+      if (!connector) throw new Error(`No connector "${target.connector_id}" for target ${targetId}`);
+
+      const startedAt = now();
+      const runId = await repository.startRun(target.id, startedAt);
+      const summary: RunSummary = {
+        targetId,
+        status: "succeeded",
+        pages: 0,
+        recordsSeen: 0,
+        recordsChanged: 0,
+        rejected: 0,
+        jobsNew: 0,
+        jobsClosed: 0,
+        error: null,
+      };
+
+      try {
+        const config = connector.configSchema.parse(target.config);
+        const company = target.ats_board_id !== null ? await registry.boardContext(target.ats_board_id) : null;
+        const fingerprints = await repository.listingFingerprints(target.id);
+        const controller = new AbortController();
+        const ctx = { http, signal: controller.signal, now };
+
+        const seen = new Set<string>();
+        const unchanged: string[] = [];
+        let cursor: unknown = null;
+        do {
+          const page = await connector.fetchPage(ctx, config, cursor);
+          summary.pages++;
+          for (const record of page.records) {
+            if (seen.has(record.externalId)) continue; // a source listing a job twice
+            seen.add(record.externalId);
+            summary.recordsSeen++;
+            const json = stableStringify(record.payload);
+            const hash = sha256Hex(json);
+            if (fingerprints.get(record.externalId) === hash) {
+              unchanged.push(record.externalId);
+              continue;
+            }
+            const result = await ingestRecord(target, connector, config, record, { json, hash }, company, startedAt);
+            if (result === "rejected") summary.rejected++;
+            else {
+              summary.recordsChanged++;
+              if (result === "new") summary.jobsNew++;
+            }
+          }
+          cursor = page.next;
+        } while (cursor !== null);
+
+        await repository.markListingsSeen(target.id, unchanged, startedAt);
+
+        if (connector.capabilities.completeSnapshot) {
+          // An empty listing from a board that had jobs is more likely an API glitch than a mass takedown.
+          const active = await repository.countActiveListings(target.id);
+          if (seen.size === 0 && active >= EMPTY_LISTING_GUARD) {
+            summary.error = `Empty listing (expected ~${active}); closure skipped this run`;
+            log.warn({ target: target.label, active }, summary.error);
+          } else {
+            summary.jobsClosed = await repository.applyClosure(target.id, [...seen], startedAt);
+          }
+        }
+
+        const finishedAt = now();
+        await repository.finishRun(runId, { ...summary, status: "succeeded", finishedAt });
+        await repository.recordTargetSuccess(
+          target.id,
+          finishedAt,
+          nextRunAt(finishedAt, target.interval_minutes, "success", 0),
+        );
+        if (target.ats_board_id !== null && target.health !== "ok") {
+          await registry.recordBoardHealth(target.ats_board_id, "ok");
+        }
+        log.info({ target: target.label, ...summary }, "poll succeeded");
+        return summary;
+      } catch (err) {
+        if (err instanceof BlockedError) return fail(target, runId, summary, "blocked", err.message);
+        if (err instanceof HttpStatusError && (err.status === 404 || err.status === 410)) {
+          return fail(target, runId, summary, "gone", err.message);
+        }
+        if (err instanceof TransientHttpError || err instanceof HttpStatusError) {
+          return fail(target, runId, summary, "transient", err.message);
+        }
+        if (err instanceof ZodError || err instanceof SyntaxError) {
+          return fail(target, runId, summary, "transient", `Unexpected response shape: ${err.message.slice(0, 300)}`);
+        }
+        // A programming error: record it, so the Sources page shows it, then surface it.
+        await fail(target, runId, summary, "transient", err instanceof Error ? err.message : String(err));
+        throw err;
+      }
+    },
+  };
+}
+
+export type CatalogService = ReturnType<typeof createCatalogService>;

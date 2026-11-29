@@ -13,7 +13,9 @@ export const NormalizedLocationSchema = z.object({
 export type NormalizedLocation = z.infer<typeof NormalizedLocationSchema>;
 
 export const WorkplaceTypeSchema = z.enum(["onsite", "hybrid", "remote"]);
+export type WorkplaceType = z.infer<typeof WorkplaceTypeSchema>;
 export const EmploymentTypeSchema = z.enum(["full_time", "part_time", "contract", "internship", "temporary"]);
+export type EmploymentType = z.infer<typeof EmploymentTypeSchema>;
 
 /**
  * Where a remote job may be done from, when the source says so.
@@ -33,6 +35,7 @@ export const CompensationSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   period: z.enum(["year", "month", "hour"]),
 });
+export type Compensation = z.infer<typeof CompensationSchema>;
 
 export const AtsJobRefSchema = z.object({
   provider: AtsProviderSchema,
