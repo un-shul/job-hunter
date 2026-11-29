@@ -18,6 +18,12 @@ v0.1, which included application automation, is kept in [archive/architecture-pr
 
 > See every relevant, newly posted software engineering job, in India and remote or international, soon after it is posted. Rank the results well enough to scan quickly. **Missing a relevant job is worse than showing an irrelevant one.**
 
+**Target (confirmed 2026-11-29):**
+- **Roles:** SDE-1-equivalent, roughly 0–3 years.
+- **Location:** either (a) **any job located in India, at any employer** (Indian companies and multinationals' India offices), or (b) **remote roles open to candidates in India, from any company**.
+
+The Phase 1 plan is in [plans/phase-1-discovery.md](plans/phase-1-discovery.md).
+
 ### Design principles that follow from the goal
 
 1. **Recall over precision.** No job is ever dropped silently. Every job lands in exactly one bucket (*Relevant*, *Other roles* or *Filtered*), and you can see why. A job is filtered out only by an exclusion you set yourself, or by an incompatibility that is certain, such as a job that is on-site in San Francisco only. Missing data never filters a job out.
