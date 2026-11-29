@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+# Prose is hand-formatted.
+*.md
+docs/

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Never commit local configuration or secrets.
+.env
+.env.*
+
+# Personal data lives in ~/Library/Application Support/JobHunter, never in the repo.
+# This is a safety net in case a data directory is ever pointed here by mistake.
+/data/
