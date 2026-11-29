@@ -254,10 +254,23 @@ export function classifyLocationFit(job: ParsedLocations): LocationFit {
       case "regions":
         if (e.regions.some((r) => INDIA_INCLUSIVE_REGIONS.has(r))) return "remote_india";
         return allRecognised && e.regions.every((r) => NON_INDIA_REGIONS.has(r)) ? "mismatch" : "unknown";
+      case "timezones":
+        return timezoneFit(e.offsets);
     }
   }
 
   return job.locations.length > 0 && allRecognised ? "mismatch" : "unknown";
+}
+
+const IST_OFFSET = 5.5;
+
+/**
+ * Remote with a list of allowed UTC offsets: IST allowed means open to India. Within 2 hours of IST
+ * (Gulf to South-East Asia) is close enough to be uncertain, so it's kept. Anything else is a clear mismatch.
+ */
+export function timezoneFit(offsets: number[]): LocationFit {
+  if (offsets.includes(IST_OFFSET)) return "remote_india";
+  return offsets.some((o) => Math.abs(o - IST_OFFSET) <= 2) ? "unknown" : "mismatch";
 }
 
 /** ISO code for a country name ("India", "United States"), or null if we don't know it. */

@@ -20,17 +20,20 @@ import { sanitizeJobHtml } from "../../platform/html/sanitize";
 import type { Logger } from "../../platform/logger";
 import type { RegistryService } from "../registry/registry.service";
 import type { CatalogRepository, PostingInput, TargetRow } from "./catalog.repository";
-import { boardTargetConfig, CONNECTORS } from "./connectors";
+import { boardTargetConfig, CONNECTORS, FEED_TARGETS, type FeedTarget } from "./connectors";
+
+type CompanyRef = { companyId: number; companyName: string };
 
 export interface CatalogServiceDeps {
   repository: CatalogRepository;
   /** Runs `work` in one database transaction, with a repository bound to it (unit of work). */
   transaction: <T>(work: (repository: CatalogRepository) => Promise<T>) => Promise<T>;
-  registry: Pick<RegistryService, "listPollableBoards" | "boardContext" | "recordBoardHealth">;
+  registry: Pick<RegistryService, "listPollableBoards" | "boardContext" | "recordBoardHealth" | "findCompanyByName">;
   http: HttpPort;
   now: () => Date;
   log: Logger;
   connectors?: Readonly<Record<string, JobSourceConnector<unknown, unknown>>>;
+  feedTargets?: readonly FeedTarget[];
 }
 
 export interface RunSummary {
@@ -57,6 +60,7 @@ const POLL_INTERVAL_MINUTES = { normal: 120, high: 60 } as const;
 export function createCatalogService(deps: CatalogServiceDeps) {
   const { repository, transaction, registry, http, now, log } = deps;
   const connectors = deps.connectors ?? CONNECTORS;
+  const feedTargets = deps.feedTargets ?? FEED_TARGETS;
 
   async function ingestRecord(
     target: TargetRow,
@@ -64,12 +68,14 @@ export function createCatalogService(deps: CatalogServiceDeps) {
     config: unknown,
     record: RawRecord,
     payload: { json: string; hash: string },
-    company: { companyId: number; companyName: string } | null,
+    /** A board's company, or a lookup by name for feeds that span many companies. */
+    company: CompanyRef | ((name: string) => Promise<CompanyRef | null>) | null,
     at: Date,
   ): Promise<"new" | "updated" | "rejected"> {
     const { json: payloadJson, hash: contentHash } = payload;
+    const boardCompany = typeof company === "function" ? null : company;
 
-    const normalized = connector.normalize(record, config, { companyName: company?.companyName ?? null });
+    const normalized = connector.normalize(record, config, { companyName: boardCompany?.companyName ?? null });
     const valid = normalized.ok ? NormalizedJobSchema.safeParse(normalized.job) : null;
     if (!valid?.success) {
       // Keep the raw payload, so the failure can be investigated and re-normalized after a fix.
@@ -86,12 +92,15 @@ export function createCatalogService(deps: CatalogServiceDeps) {
     }
 
     const job = valid.data;
+    // Feeds list many companies. Link a job to a registry company when the name matches exactly
+    // (by the registry key). Fuzzy matching is Phase 3.
+    const resolved = typeof company === "function" ? await company(job.companyName) : company;
     const descriptionHtml = job.descriptionHtml ? sanitizeJobHtml(job.descriptionHtml) : null;
     // Identity, strongest first: the employer's ATS reference, else the canonical URL, else the listing itself.
     const canonicalUrl = job.ats ? null : canonicalizeUrl(job.applyUrl);
     const posting: PostingInput = {
-      companyId: company?.companyId ?? null,
-      companyName: job.companyName,
+      companyId: resolved?.companyId ?? null,
+      companyName: resolved?.companyName ?? job.companyName,
       title: job.title,
       normalizedTitle: normalizeTitle(job.title),
       descriptionHtml,
@@ -103,6 +112,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
       compensation: job.compensation,
       locationFit: classifyLocationFit(job),
       postedAt: job.postedAt,
+      expiresAt: job.expiresAt,
       applyUrl: job.applyUrl,
       canonicalUrl,
       ats: job.ats,
@@ -175,7 +185,32 @@ export function createCatalogService(deps: CatalogServiceDeps) {
         );
         ensured++;
       }
+      for (const feed of feedTargets) {
+        if (!connectors[feed.connectorId]) continue;
+        await repository.upsertTarget({ ...feed, atsBoardId: null }, now());
+        ensured++;
+      }
       return ensured;
+    },
+
+    /**
+     * Hourly. Sources whose terms require it (Himalayas) have expired jobs deleted, raw payloads included.
+     * Other postings past their expiry are closed.
+     */
+    async expire(): Promise<{ purged: number; closed: number }> {
+      const at = now();
+      const purgeConnectors = new Set(
+        Object.values(connectors)
+          .filter((c) => c.policy.purgeOnExpiry)
+          .map((c) => c.id),
+      );
+      const purgeTargets = (await repository.listTargets())
+        .filter((t) => purgeConnectors.has(t.connector_id))
+        .map((t) => t.id);
+      const purged = await repository.purgeExpiredFromTargets(purgeTargets, at);
+      const closed = await repository.closeExpired(at);
+      if (purged || closed) log.info({ purged, closed }, "expired postings handled");
+      return { purged, closed };
     },
 
     async dueTargetIds(limit = 50): Promise<number[]> {
@@ -204,7 +239,16 @@ export function createCatalogService(deps: CatalogServiceDeps) {
 
       try {
         const config = connector.configSchema.parse(target.config);
-        const company = target.ats_board_id !== null ? await registry.boardContext(target.ats_board_id) : null;
+        const lookups = new Map<string, Promise<CompanyRef | null>>();
+        const company =
+          target.ats_board_id !== null
+            ? await registry.boardContext(target.ats_board_id)
+            : (name: string) => {
+                // One lookup per company name per run: feeds repeat employers.
+                let found = lookups.get(name);
+                if (!found) lookups.set(name, (found = registry.findCompanyByName(name)));
+                return found;
+              };
         const fingerprints = await repository.listingFingerprints(target.id);
         const controller = new AbortController();
         const ctx = { http, signal: controller.signal, now };

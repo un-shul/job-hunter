@@ -70,6 +70,7 @@ export const greenhouseConnector: JobSourceConnector<GreenhouseConfig> = {
         remoteEligibility: where.remoteEligibility,
         employmentType: null,
         postedAt: parseDate(job.first_published ?? job.updated_at),
+        expiresAt: null, // ATS boards don't publish an end date; closure works by absence
         compensation: null,
         applyUrl: job.absolute_url,
         isLead: false,

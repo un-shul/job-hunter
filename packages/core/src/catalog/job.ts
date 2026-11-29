@@ -26,6 +26,8 @@ export const RemoteEligibilitySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("countries"), countries: z.array(CountryCodeSchema).min(1) }),
   /** Free-text regions such as "APAC" or "EMEA", interpreted later by the location rules. */
   z.object({ kind: z.literal("regions"), regions: z.array(z.string().min(1)).min(1) }),
+  /** Allowed UTC offsets in hours, e.g. [5.5] for IST (Himalayas' timezoneRestrictions). */
+  z.object({ kind: z.literal("timezones"), offsets: z.array(z.number().min(-12).max(14)).min(1) }),
 ]);
 export type RemoteEligibility = z.infer<typeof RemoteEligibilitySchema>;
 
@@ -63,6 +65,8 @@ export const NormalizedJobSchema = z.object({
   employmentType: EmploymentTypeSchema.nullable(),
   /** The vendor's posting date, shown as secondary information. "New" uses our own first-seen time. */
   postedAt: z.date().nullable(),
+  /** When the source says the listing ends. Sources with purgeOnExpiry require removal after this. */
+  expiresAt: z.date().nullable(),
   compensation: CompensationSchema.nullable(),
   applyUrl: z.url(),
   /** True for snippet-only sources: a pointer to a job, not the job itself. */

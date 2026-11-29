@@ -115,6 +115,7 @@ export interface JobPostingTable {
   compensation: JSONColumnType<Record<string, unknown> | null, string | null, string | null>;
   location_fit: ColumnType<LocationFit, LocationFit | undefined, LocationFit>;
   posted_at: Date | null;
+  expires_at: Date | null;
   apply_url: string;
   canonical_url: string | null;
   ats_provider: string | null;

@@ -191,6 +191,12 @@ export function createRegistryService({ repository, http, now }: RegistryService
       });
     },
 
+    /** A registry company with this name, by the conservative registry key (legal suffixes only). */
+    async findCompanyByName(name: string): Promise<{ companyId: number; companyName: string } | null> {
+      const row = await repository.findCompanyByNormalizedName(normalizeCompanyName(name));
+      return row ? { companyId: row.id, companyName: row.name } : null;
+    },
+
     /** What ingestion needs to know about a board's company. */
     async boardContext(boardId: number): Promise<{ companyId: number; companyName: string } | null> {
       const board = await repository.getBoardWithCompany(boardId);

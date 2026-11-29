@@ -63,6 +63,7 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
       http,
       now: () => clock,
       log: silentLogger,
+      feedTargets: [], // this file is about ATS boards; feeds have their own test
     });
   });
   afterAll(async () => {

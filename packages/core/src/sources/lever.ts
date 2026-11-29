@@ -93,6 +93,7 @@ export const leverConnector: JobSourceConnector<LeverConfig, number> = {
         remoteEligibility: where.remoteEligibility,
         employmentType: employmentTypeOf(p.categories.commitment),
         postedAt: p.createdAt ? new Date(p.createdAt) : null,
+        expiresAt: null, // ATS boards don't publish an end date; closure works by absence
         compensation: compensationOf(p.salaryRange),
         applyUrl: p.hostedUrl,
         isLead: false,

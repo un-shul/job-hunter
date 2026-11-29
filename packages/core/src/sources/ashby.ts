@@ -101,6 +101,7 @@ export const ashbyConnector: JobSourceConnector<AshbyConfig> = {
         remoteEligibility: where.remoteEligibility,
         employmentType: employmentTypeOf(j.employmentType),
         postedAt: j.publishedAt && !Number.isNaN(Date.parse(j.publishedAt)) ? new Date(j.publishedAt) : null,
+        expiresAt: null, // ATS boards don't publish an end date; closure works by absence
         compensation: compensationOf(j),
         applyUrl: j.jobUrl,
         isLead: false,

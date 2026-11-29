@@ -12,6 +12,7 @@ export * from "./registry/errors";
 export * from "./sources/connector";
 export * from "./sources/ashby";
 export * from "./sources/greenhouse";
+export * from "./sources/himalayas";
 export * from "./sources/lever";
 export * from "./sources/http";
 export * from "./system/health";

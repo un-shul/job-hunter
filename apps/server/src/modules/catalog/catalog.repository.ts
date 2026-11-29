@@ -55,6 +55,7 @@ export interface PostingInput {
   compensation: Compensation | null;
   locationFit: LocationFit;
   postedAt: Date | null;
+  expiresAt: Date | null;
   applyUrl: string;
   /** Set only when it's the posting's identity (no ATS reference). */
   canonicalUrl: string | null;
@@ -257,6 +258,7 @@ export function createCatalogRepository(db: Db) {
         compensation: input.compensation ? JSON.stringify(input.compensation) : null,
         location_fit: input.locationFit,
         posted_at: input.postedAt,
+        expires_at: input.expiresAt,
         apply_url: input.applyUrl,
         canonical_url: input.canonicalUrl,
         ats_provider: input.ats?.provider ?? null,
@@ -385,6 +387,71 @@ export function createCatalogRepository(db: Db) {
           ]),
         )
         .returning("p.id")
+        .execute();
+      return closed.length;
+    },
+
+    // ---- Expiry --------------------------------------------------------------------------------
+
+    /**
+     * Sources whose terms require removing expired jobs (Himalayas): delete postings past expiry that only
+     * these targets list, then their raw payloads. A posting another source also lists is kept, because that
+     * source's terms govern it. Returns the number deleted.
+     */
+    async purgeExpiredFromTargets(targetIds: number[], at: Date): Promise<number> {
+      if (targetIds.length === 0) return 0;
+      const deleted = await db
+        .deleteFrom("job_posting as p")
+        .where("p.expires_at", "<", at)
+        .where((eb) =>
+          eb.and([
+            eb.exists(
+              eb
+                .selectFrom("job_posting_source as s")
+                .select("s.id")
+                .whereRef("s.job_posting_id", "=", "p.id")
+                .where("s.source_target_id", "in", targetIds),
+            ),
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom("job_posting_source as s")
+                  .select("s.id")
+                  .whereRef("s.job_posting_id", "=", "p.id")
+                  .where("s.source_target_id", "not in", targetIds),
+              ),
+            ),
+          ]),
+        )
+        .returning("p.id")
+        .execute(); // listings go with them (ON DELETE CASCADE)
+
+      await db
+        .deleteFrom("raw_job_record as r")
+        .where("r.source_target_id", "in", targetIds)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("job_posting_source as s")
+                .select("s.id")
+                .whereRef("s.source_target_id", "=", "r.source_target_id")
+                .whereRef("s.external_id", "=", "r.external_id"),
+            ),
+          ),
+        )
+        .execute();
+      return deleted.length;
+    },
+
+    /** Any other posting past its source's expiry date is closed (kept, not deleted). */
+    async closeExpired(at: Date): Promise<number> {
+      const closed = await db
+        .updateTable("job_posting")
+        .set({ status: "closed", closed_at: at, updated_at: at })
+        .where("status", "=", "open")
+        .where("expires_at", "<", at)
+        .returning("id")
         .execute();
       return closed.length;
     },
