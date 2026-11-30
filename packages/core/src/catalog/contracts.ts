@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CompensationSchema, NormalizedLocationSchema, RemoteEligibilitySchema } from "./job";
 import { LEVEL_FITS } from "./level";
-import { ROLE_FAMILIES } from "./roles";
+import { ROLE_FAMILIES, TARGET_ROLE_FAMILIES } from "./roles";
 
 /** API contracts for jobs, visits and sources. Shared by the server (validation) and the UI. */
 
@@ -13,7 +13,8 @@ export const RoleFamilySchema = z.enum(ROLE_FAMILIES);
 export const DEFAULT_FITS = ["india", "remote_india", "unknown"] as const;
 /** SDE-1 and SDE-2-stretch roles, plus every job that doesn't state a level. Senior and intern are one click away. */
 export const DEFAULT_LEVELS = ["fits", "stretch", "unstated"] as const;
-export const DEFAULT_ROLES = ["software"] as const;
+/** Your target roles (ADR 0010). Everything else is one click away. */
+export const DEFAULT_ROLES = TARGET_ROLE_FAMILIES;
 
 /** "india,unknown" -> ["india", "unknown"], as query strings carry it. */
 const splitCsv = (s: string) =>

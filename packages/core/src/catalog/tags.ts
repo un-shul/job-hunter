@@ -6,7 +6,7 @@ import { classifyRole, type RoleFamily } from "./roles";
  * Bump this whenever the level or role rules change. On start-up the app re-tags every stored job whose
  * tags were made by an older version, from its stored title and description. Nothing is re-fetched.
  */
-export const JOB_TAG_RULES_VERSION = 1;
+export const JOB_TAG_RULES_VERSION = 2; // 2: finer role families (ADR 0010)
 
 export interface JobTags {
   levelFit: LevelFit;

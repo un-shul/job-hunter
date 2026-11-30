@@ -738,6 +738,7 @@ Google's new [Workspace AI Tools Addendum](https://workspace.google.com/terms/ai
 | Localhost security: loopback only, Host allow-list, Origin and JSON checks, no CORS | [0007](adr/0007-localhost-security.md) |
 | Layered architecture inside feature modules (controller, service, repository, domain) | [0008](adr/0008-layered-architecture.md) |
 | Level (fits SDE-1, stretch, not stated, senior, internship) and role are visible default filters with counts. This amends 0004's "seniority is soft". | [0009](adr/0009-level-and-role-filters.md) |
+| Target roles: general SWE/SDE, backend, frontend, full stack, data/ML/AI. Mobile, DevOps, QA, systems, security and solutions are hidden with counts. | [0010](adr/0010-target-role-families.md) |
 
 **Seed list:** done in Phase 1.7. 115 companies, 63 of them polled. Add your own from the Companies page, or edit `apps/server/seed/companies.json`.
 

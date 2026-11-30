@@ -130,7 +130,7 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
       description_text: "Join us",
       level_fit: "fits",
       level_reason: 'Title says "Engineer I"',
-      role_family: "software",
+      role_family: "general",
       tag_rules_version: JOB_TAG_RULES_VERSION,
       first_seen_at: clock,
     });
@@ -271,14 +271,14 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
   it("re-tags jobs whose tags came from older rules, from stored data, in batches", async () => {
     await schema.db
       .updateTable("job_posting")
-      .set({ level_fit: "intern", level_reason: "stale", role_family: "other", tag_rules_version: 0 })
+      .set({ level_fit: "intern", level_reason: "stale", role_family: "other", tag_rules_version: 1 })
       .execute();
     expect(await service.retag(2)).toBe(3); // 3 jobs, 2 per batch
     const tags = (await postings()).map((p) => [p.title, p.level_fit, p.role_family, p.tag_rules_version]);
     expect(tags).toEqual([
-      ["Software Engineer I (Backend)", "fits", "software", JOB_TAG_RULES_VERSION],
-      ["Backend Engineer", "unstated", "software", JOB_TAG_RULES_VERSION],
-      ["Staff Engineer", "senior", "software", JOB_TAG_RULES_VERSION],
+      ["Software Engineer I (Backend)", "fits", "backend", JOB_TAG_RULES_VERSION],
+      ["Backend Engineer", "unstated", "backend", JOB_TAG_RULES_VERSION],
+      ["Staff Engineer", "senior", "general", JOB_TAG_RULES_VERSION],
     ]);
     expect(await service.retag()).toBe(0); // nothing left to do
   });

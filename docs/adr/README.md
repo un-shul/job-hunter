@@ -12,4 +12,5 @@ One decision per file. Each record covers the context, the decision, the alterna
 | [0006](0006-tooling.md) | Tooling: npm workspaces, Kysely with plain-SQL migrations, tsx, Vitest | Accepted 2026-11-29 |
 | [0007](0007-localhost-security.md) | Local server security model | Accepted 2026-11-29 |
 | [0008](0008-layered-architecture.md) | Layered architecture: controller, service, repository, domain (inside feature modules) | Accepted 2026-11-29 |
-| [0009](0009-level-and-role-filters.md) | Level (SDE-1 fit) and role are default filters, always counted, re-tagged when rules change | Accepted 2026-11-29 |
+| [0009](0009-level-and-role-filters.md) | Level (SDE-1 fit) and role are default filters, always counted, re-tagged when rules change | Accepted 2026-11-29; roles superseded by 0010 |
+| [0010](0010-target-role-families.md) | Target role families: general SWE/SDE, backend, frontend, full stack, data/ML/AI (13 families, title-based) | Accepted 2026-11-30 |

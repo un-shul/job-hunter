@@ -35,7 +35,17 @@ export const LEVEL_LABELS = {
 } as const;
 
 export const ROLE_LABELS = {
-  software: "Software engineering",
-  adjacent: "Support, sales & solutions",
+  general: "Software engineer (general)",
+  backend: "Backend",
+  frontend: "Frontend",
+  fullstack: "Full stack",
+  data_ml: "Data / ML / AI",
+  unclear: "Engineer, type unclear",
+  mobile: "Mobile",
+  devops: "DevOps / SRE / platform",
+  qa: "QA / SDET",
+  systems: "Systems / Linux / embedded",
+  security: "Security",
+  solutions: "Support, sales & solutions",
   other: "Other roles",
 } as const;

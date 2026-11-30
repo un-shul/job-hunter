@@ -331,7 +331,13 @@ input:not([type]) {
   color: var(--warn);
 }
 
-/* level-unstated, level-intern and role-other use the neutral badge colours */
+/* level-unstated, level-intern and role-target use the neutral badge colours */
+
+/* A non-target role, shown because you asked for it: outlined, so it stands out from your targets. */
+.role-other {
+  background: transparent;
+  border: 1px dashed var(--border);
+}
 
 .filter-group {
   display: flex;

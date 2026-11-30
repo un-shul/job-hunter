@@ -146,7 +146,20 @@ export interface JobPostingTable {
 }
 export type LocationFit = "india" | "remote_india" | "unknown" | "mismatch";
 export type LevelFit = "fits" | "stretch" | "unstated" | "senior" | "intern";
-export type RoleFamily = "software" | "adjacent" | "other";
+export type RoleFamily =
+  | "general"
+  | "backend"
+  | "frontend"
+  | "fullstack"
+  | "data_ml"
+  | "unclear"
+  | "mobile"
+  | "devops"
+  | "qa"
+  | "systems"
+  | "security"
+  | "solutions"
+  | "other";
 
 export interface JobPostingSourceTable {
   id: Generated<number>;

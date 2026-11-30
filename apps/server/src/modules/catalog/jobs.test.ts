@@ -202,19 +202,33 @@ describe("jobs API (read side, against Postgres)", () => {
     // Each facet's counts apply every other filter: these are the software jobs in the default locations.
     expect(r.levelCounts).toEqual({ fits: 2, stretch: 0, unstated: 2, senior: 1, intern: 1 });
     // ...and these are the default-level jobs in the default locations.
-    expect(r.roleCounts).toEqual({ software: 4, adjacent: 1, other: 1 });
+    expect(r.roleCounts).toEqual({
+      general: 2, // Software Engineer I, SDE-1
+      backend: 1,
+      frontend: 1,
+      fullstack: 0,
+      data_ml: 0,
+      unclear: 0,
+      mobile: 0,
+      devops: 0,
+      qa: 0,
+      systems: 0,
+      security: 0,
+      solutions: 1, // Technical Support Engineer
+      other: 1, // Account Executive
+    });
   });
 
   it("shows senior roles, internships, other roles and mismatches when asked", async () => {
     expect(titles(await list("?level=senior"))).toEqual(["Senior Backend Engineer"]);
     expect(titles(await list("?level=intern"))).toEqual(["Software Engineer Intern"]);
-    expect(titles(await list("?role=adjacent,other"))).toEqual(["Account Executive", "Technical Support Engineer"]);
+    expect(titles(await list("?role=solutions,other"))).toEqual(["Account Executive", "Technical Support Engineer"]);
     expect(titles(await list("?fit=mismatch"))).toEqual(["Backend Engineer, Payments"]);
   });
 
   it("explains each job's level", async () => {
     const sde1 = (await list()).jobs.find((j) => j.title === "SDE-1 (Remote)");
-    expect(sde1).toMatchObject({ levelFit: "fits", levelReason: 'Title says "SDE-1"', roleFamily: "software" });
+    expect(sde1).toMatchObject({ levelFit: "fits", levelReason: 'Title says "SDE-1"', roleFamily: "general" });
   });
 
   it("searches title, company and description", async () => {

@@ -1,4 +1,4 @@
-import type { JobSummary } from "@jobhunter/core";
+import { TARGET_ROLE_FAMILIES, type JobSummary } from "@jobhunter/core";
 import { FIT_LABELS, LEVEL_LABELS, ROLE_LABELS } from "../../format";
 
 export function FitBadge({ fit }: { fit: JobSummary["locationFit"] }) {
@@ -14,7 +14,8 @@ export function LevelBadge({ level, reason }: { level: JobSummary["levelFit"]; r
   );
 }
 
-/** Only non-software roles get a badge: software is the default and needs no label. */
+/** Target roles get a neutral badge, the rest a muted one, so a non-target job stands out when shown. */
 export function RoleBadge({ role }: { role: JobSummary["roleFamily"] }) {
-  return role === "software" ? null : <span className="badge role-other">{ROLE_LABELS[role]}</span>;
+  const target = (TARGET_ROLE_FAMILIES as readonly string[]).includes(role);
+  return <span className={`badge ${target ? "role-target" : "role-other"}`}>{ROLE_LABELS[role]}</span>;
 }

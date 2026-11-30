@@ -7,6 +7,7 @@ Scope and exit criteria: [architecture proposal §14](../architecture-proposal.m
 | Step | What | Status |
 |---|---|---|
 | 2.1 | **Level and role tags, as default filters** ([ADR 0009](../adr/0009-level-and-role-filters.md)). Every job is tagged *Fits SDE-1 / Stretch (SDE-2) / Level not stated / Senior+ / Internship* and *Software / Support, sales & solutions / Other*, each with a reason shown on the job. The Jobs page filters by them with counts. This replaces the Phase 1 "Engineering roles" toggle. | ✅ done |
+| 2.2 | **Target role families** ([ADR 0010](../adr/0010-target-role-families.md)). Thirteen families from the title. Targets are general SWE/SDE, backend, frontend, full stack and data/ML/AI, plus "unclear" engineer titles. Mobile, DevOps/SRE, QA, systems, security, solutions and other roles are hidden with counts. | ✅ done |
 | next | To agree: search profile (target titles, cities, skills), skill dictionary, score and explanation, saved and dismissed jobs. | — |
 
 ## 2.1 notes
@@ -24,7 +25,11 @@ Scope and exit criteria: [architecture proposal §14](../architecture-proposal.m
   - Default view: **874 → 241 jobs** (43 fit, 76 stretch, 122 not stated).
   - Hidden by level in the default locations: 679 Senior+ and 9 internships. Senior+ came mostly from the title: Senior 248, Staff 139, Manager 108, Principal 33, Sr 29, Lead 20, Architect 17. About 46 came from 5+ years in the description.
   - The audit found 4 gaps that hid jobs wrongly, now fixed and kept as regression tests: "SDE2", "Software Maintenance Engineer", "Software Engineer - Solutions Engineering", and Canonical's "up to 15 years" boilerplate.
+- **2.2 audit (9,805 jobs, 2026-11-30).**
+  - Default view: **241 → 149** (64 general, 29 backend, 7 frontend, 13 full stack, 26 data/ML/AI, 10 unclear).
+  - Checking every visible title found non-engineers counted as data/ML ("Data Analyst", "Talent Scientist", "Product Management - AI Payments"). Engineering families now need an engineering noun in the role.
+  - Checking every hidden family found three target jobs wrongly hidden, now fixed and kept as tests: "Software Maintenance Engineer" (read as facilities), "Python and Kubernetes Software Engineer" (read as DevOps), and "Open Source Networking Software Engineer" (read as general; now systems, as decided).
 - **Known limits, to revisit with the score:**
   - The lowest years requirement wins, so "5+ years …, 2+ years with Kafka" reads as fits. This errs toward showing.
   - Years written as words ("three years") aren't read yet.
-  - Role families are coarse. Backend, frontend, mobile and so on come with the search profile.
+  - Target families are fixed in core (`TARGET_ROLE_FAMILIES`) until the search profile makes them editable.
