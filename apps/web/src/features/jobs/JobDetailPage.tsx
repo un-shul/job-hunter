@@ -41,7 +41,10 @@ export function JobDetailPage({ id }: { id: number }) {
         {j.postedAt && (
           <>
             <dt>Posted (per the source)</dt>
-            <dd>{timeAgo(j.postedAt)}</dd>
+            <dd>
+              {timeAgo(j.postedAt)}
+              {j.archived && <span className="muted"> · archived: posted over 30 days ago, removed at 60 days</span>}
+            </dd>
           </>
         )}
         {j.employmentType && (

@@ -478,6 +478,33 @@ export function createCatalogRepository(db: Db) {
       return deleted.length;
     },
 
+    /**
+     * Deletes postings posted before `before` (ADR 0011), with their listings and raw payloads. A job with no
+     * posting date ages from when we first saw it, but is deleted only once closed: while its source still
+     * lists it, deleting it would bring it straight back as "new". Returns the number of postings deleted.
+     */
+    async deleteOldPostings(before: Date): Promise<number> {
+      const old = sql<boolean>`least(coalesce(p.posted_at, p.first_seen_at), p.first_seen_at) < ${before}
+        AND (p.posted_at IS NOT NULL OR p.status = 'closed')`;
+      // Listings first: they reference the raw payloads, and they tell us which payloads to delete.
+      const listings = await sql<{ source_target_id: number; external_id: string }>`
+        DELETE FROM job_posting_source s USING job_posting p
+        WHERE s.job_posting_id = p.id AND ${old}
+        RETURNING s.source_target_id, s.external_id
+      `.execute(db);
+      const postings = await sql<{ id: number }>`DELETE FROM job_posting p WHERE ${old} RETURNING p.id`.execute(db);
+      if (listings.rows.length > 0) {
+        // Every stored version of those listings. Payloads of rejected records have no listing and are kept.
+        await sql`
+          DELETE FROM raw_job_record r
+          USING unnest(${listings.rows.map((l) => l.source_target_id)}::int[],
+                       ${listings.rows.map((l) => l.external_id)}::text[]) AS k(source_target_id, external_id)
+          WHERE r.source_target_id = k.source_target_id AND r.external_id = k.external_id
+        `.execute(db);
+      }
+      return postings.rows.length;
+    },
+
     /** Any other posting past its source's expiry date is closed (kept, not deleted). */
     async closeExpired(at: Date): Promise<number> {
       const closed = await db

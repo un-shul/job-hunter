@@ -282,4 +282,19 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
     ]);
     expect(await service.retag()).toBe(0); // nothing left to do
   });
+
+  it("deletes jobs posted over 60 days ago, with their payloads, and doesn't store them again", async () => {
+    // The board's jobs were all posted on 2026-11-20. Sixty-one days later, they're too old.
+    clock = new Date("2027-01-20T10:00:00.000Z");
+    routes[BOARD_URL] = board({ ...SDE, title: "Software Engineer I (Backend)" }, REMOTE, US_ONLY);
+    expect((await service.expire()).deleted).toBe(3);
+    expect(await postings()).toEqual([]);
+    expect(await rawCount()).toBe(0);
+
+    // The board still lists them. The next poll must not bring them back as new jobs.
+    const summary = await service.runTarget(targetId);
+    expect(summary).toMatchObject({ status: "succeeded", recordsSeen: 3, tooOld: 3, jobsNew: 0, recordsChanged: 0 });
+    expect(await postings()).toEqual([]);
+    expect(await rawCount()).toBe(0);
+  });
 });

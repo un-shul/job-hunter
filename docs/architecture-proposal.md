@@ -344,7 +344,7 @@ The score measures relevance to your profile. It is **not** a probability of get
 | Remotive | At most 4 times a day |
 | HN "Who is hiring" | Daily, on days 1–14 of each month |
 
-**How "new" is decided.** "New" uses `first_seen_at`. The vendor's posting date is shown as secondary information, because Lever only has `createdAt` and Workday says things like "Posted Yesterday".
+**How "new" is decided.** "New" uses `first_seen_at`. The vendor's posting date is shown as secondary information, because Lever only has `createdAt` and Workday says things like "Posted Yesterday". **Amended by [ADR 0011](adr/0011-job-age-archive-and-delete.md):** the list sorts by posting date by default. Jobs posted 30–60 days ago are archived and those over 60 are deleted. *New since your last visit* still uses `first_seen_at`.
 
 **How you can trust freshness.** Every board and source shows when it was last checked successfully. Anything that hasn't succeeded in 24 hours is flagged.
 
@@ -739,6 +739,7 @@ Google's new [Workspace AI Tools Addendum](https://workspace.google.com/terms/ai
 | Layered architecture inside feature modules (controller, service, repository, domain) | [0008](adr/0008-layered-architecture.md) |
 | Level (fits SDE-1, stretch, not stated, senior, internship) and role are visible default filters with counts. This amends 0004's "seniority is soft". | [0009](adr/0009-level-and-role-filters.md) |
 | Target roles: general SWE/SDE, backend, frontend, full stack, data/ML/AI. Mobile, DevOps, QA, systems, security and solutions are hidden with counts. | [0010](adr/0010-target-role-families.md) |
+| Job age: sort by posted date. Archive at 30 days, delete at 60, and don't re-import. | [0011](adr/0011-job-age-archive-and-delete.md) |
 
 **Seed list:** done in Phase 1.7. 115 companies, 63 of them polled. Add your own from the Companies page, or edit `apps/server/seed/companies.json`.
 

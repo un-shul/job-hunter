@@ -49,3 +49,8 @@ export const ROLE_LABELS = {
   solutions: "Support, sales & solutions",
   other: "Other roles",
 } as const;
+
+export const AGE_LABELS = {
+  current: "Posted within 30 days",
+  archived: "Archived (30–60 days)",
+} as const;

@@ -357,6 +357,30 @@ input:not([type]) {
   font-style: italic;
 }
 
+.archived {
+  background: var(--neutral-soft);
+  color: var(--muted);
+  margin-left: 0;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.sort select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
 /* Job detail */
 
 .back {

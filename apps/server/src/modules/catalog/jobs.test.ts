@@ -154,6 +154,10 @@ describe("jobs API (read side, against Postgres)", () => {
     await add(posting({ title: "Senior Backend Engineer" }), hours(-3));
     await add(posting({ title: "Software Engineer Intern" }), hours(-3));
     await add(posting({ title: "Technical Support Engineer" }), hours(-3));
+    // QA roles (hidden by default) for sorting and age: seen order and posted order differ.
+    await add(posting({ title: "QA Engineer, Posted Last Week", postedAt: hours(-24 * 7) }), hours(-0.2));
+    await add(posting({ title: "QA Engineer, No Posting Date" }), hours(-3));
+    await add(posting({ title: "QA Engineer, Posted 40 Days Ago", postedAt: hours(-24 * 40) }), hours(-4));
     await add(
       posting({
         title: "Frontend Engineer",
@@ -211,11 +215,11 @@ describe("jobs API (read side, against Postgres)", () => {
       unclear: 0,
       mobile: 0,
       devops: 0,
-      qa: 0,
       systems: 0,
       security: 0,
       solutions: 1, // Technical Support Engineer
       other: 1, // Account Executive
+      qa: 2, // the 40-day-old QA job is archived, so the age filter leaves it out
     });
   });
 
@@ -224,6 +228,23 @@ describe("jobs API (read side, against Postgres)", () => {
     expect(titles(await list("?level=intern"))).toEqual(["Software Engineer Intern"]);
     expect(titles(await list("?role=solutions,other"))).toEqual(["Account Executive", "Technical Support Engineer"]);
     expect(titles(await list("?fit=mismatch"))).toEqual(["Backend Engineer, Payments"]);
+  });
+
+  it("sorts by posting date by default, falling back to first seen, and by first seen on request", async () => {
+    expect(titles(await list("?role=qa"))).toEqual(["QA Engineer, No Posting Date", "QA Engineer, Posted Last Week"]);
+    expect(titles(await list("?role=qa&sort=seen"))).toEqual([
+      "QA Engineer, Posted Last Week", // first seen 12 minutes ago, though posted a week ago
+      "QA Engineer, No Posting Date",
+    ]);
+  });
+
+  it("archives jobs posted 30 to 60 days ago: hidden by default, counted, one click away", async () => {
+    const r = await list("?role=qa");
+    expect(r.ageCounts).toEqual({ current: 2, archived: 1 });
+    const archived = await list("?role=qa&age=archived");
+    expect(titles(archived)).toEqual(["QA Engineer, Posted 40 Days Ago"]);
+    expect(archived.jobs[0]).toMatchObject({ archived: true, postedAt: hours(-24 * 40).toISOString() });
+    expect(titles(await list("?role=qa&age=current,archived"))).toHaveLength(3);
   });
 
   it("explains each job's level", async () => {
@@ -274,7 +295,7 @@ describe("jobs API (read side, against Postgres)", () => {
   });
 
   it("rejects a malformed query instead of guessing", async () => {
-    for (const qs of ["fit=everywhere", "level=expert", "role=", "role=software,chef"]) {
+    for (const qs of ["fit=everywhere", "level=expert", "role=", "role=software,chef", "age=ancient", "sort=random"]) {
       const res = await app.inject({ method: "GET", url: `/api/jobs?${qs}`, headers: { host: HOST } });
       expect(res.statusCode, qs).toBe(400);
     }
@@ -306,7 +327,7 @@ describe("jobs API (read side, against Postgres)", () => {
     const res = await app.inject({ method: "GET", url: "/api/sources", headers: { host: HOST } });
     const s = SourcesResponseSchema.parse(res.json());
     expect(s.sources.map((x) => [x.label, x.health, x.stale, x.openJobs])).toEqual([
-      ["Acme · lever", "ok", false, 8],
+      ["Acme · lever", "ok", false, 11],
       ["Himalayas · x", "ok", true, 1], // last success 48 h ago
     ]);
     expect(s.blindSpots.map((b) => [b.companyName, b.provider])).toEqual([

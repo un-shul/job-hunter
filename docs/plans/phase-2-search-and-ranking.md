@@ -8,6 +8,7 @@ Scope and exit criteria: [architecture proposal §14](../architecture-proposal.m
 |---|---|---|
 | 2.1 | **Level and role tags, as default filters** ([ADR 0009](../adr/0009-level-and-role-filters.md)). Every job is tagged *Fits SDE-1 / Stretch (SDE-2) / Level not stated / Senior+ / Internship* and *Software / Support, sales & solutions / Other*, each with a reason shown on the job. The Jobs page filters by them with counts. This replaces the Phase 1 "Engineering roles" toggle. | ✅ done |
 | 2.2 | **Target role families** ([ADR 0010](../adr/0010-target-role-families.md)). Thirteen families from the title. Targets are general SWE/SDE, backend, frontend, full stack and data/ML/AI, plus "unclear" engineer titles. Mobile, DevOps/SRE, QA, systems, security, solutions and other roles are hidden with counts. | ✅ done |
+| 2.3 | **Job age** ([ADR 0011](../adr/0011-job-age-archive-and-delete.md)). Each job shows its posted date, and the list sorts by it (or by first seen, or best match). Jobs posted 30–60 days ago are archived: hidden by default, counted, one click away. Over 60 days they're deleted hourly and skipped at ingest, so they don't come back. First run deleted 4,498 of 9,805 jobs; the default list went from 149 to 38, with 19 archived. | ✅ done |
 | next | To agree: search profile (target titles, cities, skills), skill dictionary, score and explanation, saved and dismissed jobs. | — |
 
 ## 2.1 notes

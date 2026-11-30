@@ -1,4 +1,6 @@
 import {
+  AGES,
+  DEFAULT_AGES,
   DEFAULT_FITS,
   DEFAULT_LEVELS,
   DEFAULT_ROLES,
@@ -6,13 +8,14 @@ import {
   LEVEL_FITS,
   LocationFitSchema,
   ROLE_FAMILIES,
+  type JobListQuery,
   VisitResponseSchema,
   type JobSummary,
 } from "@jobhunter/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "../../api/client";
-import { FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, timeAgo } from "../../format";
+import { AGE_LABELS, FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
 import { FitBadge, LevelBadge, RoleBadge } from "./FitBadge";
 
@@ -43,6 +46,8 @@ export function JobsPage() {
   const [fits, toggleFit] = useChoices<JobSummary["locationFit"]>(DEFAULT_FITS);
   const [levels, toggleLevel] = useChoices<JobSummary["levelFit"]>(DEFAULT_LEVELS);
   const [roles, toggleRole] = useChoices<JobSummary["roleFamily"]>(DEFAULT_ROLES);
+  const [ages, toggleAge] = useChoices<(typeof AGES)[number]>(DEFAULT_AGES);
+  const [sort, setSort] = useState<JobListQuery["sort"]>("posted");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -60,6 +65,9 @@ export function JobsPage() {
     fit: [...fits].join(","),
     level: [...levels].join(","),
     role: [...roles].join(","),
+    age: [...ages].join(","),
+    // "Best match" needs a search. Without one, it's newest posted.
+    sort: sort === "match" && !q ? "posted" : sort,
     limit: String(limit),
   });
   if (effectiveView === "new" && since) params.set("since", since);
@@ -90,6 +98,16 @@ export function JobsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <label className="sort">
+          Sort
+          <select value={sort} onChange={(e) => setSort(e.target.value as JobListQuery["sort"])}>
+            <option value="posted">Newest posted</option>
+            <option value="seen">Newest to us</option>
+            <option value="match" disabled={!q}>
+              Best match (when searching)
+            </option>
+          </select>
+        </label>
       </div>
 
       <div className="filters">
@@ -116,6 +134,14 @@ export function JobsPage() {
           chosen={roles}
           toggle={toggleRole}
           counts={jobs.data?.roleCounts}
+        />
+        <ChipGroup
+          label="Age"
+          values={AGES}
+          labels={AGE_LABELS}
+          chosen={ages}
+          toggle={toggleAge}
+          counts={jobs.data?.ageCounts}
         />
         {jobs.data && <span className="muted small">{jobs.data.total} jobs match</span>}
       </div>
@@ -196,11 +222,18 @@ function JobRow({ job }: { job: JobSummary }) {
           <RoleBadge role={job.roleFamily} />
           <FitBadge fit={job.locationFit} />
         </span>
-        <span className="muted small" title={`First seen ${new Date(job.firstSeenAt).toLocaleString()}`}>
-          {timeAgo(job.firstSeenAt)}
+        <span className="muted small" title={dates(job)}>
+          {job.archived && <span className="badge archived">Archived</span>}{" "}
+          {job.postedAt ? `posted ${timeAgo(job.postedAt)}` : `first seen ${timeAgo(job.firstSeenAt)}`}
           {via && <> · via {via.label}</>}
         </span>
       </div>
     </li>
   );
+}
+
+/** Both dates, for the tooltip: the source's posting date can be months before we first saw the job. */
+function dates(job: JobSummary): string {
+  const posted = job.postedAt ? `Posted ${new Date(job.postedAt).toLocaleString()}` : "No posting date from the source";
+  return `${posted}\nFirst seen by us ${new Date(job.firstSeenAt).toLocaleString()}`;
 }

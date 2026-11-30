@@ -1,7 +1,9 @@
 import {
+  ageCutoffs,
   AtsProviderSchema,
   blindSpotReason,
   describeLocations,
+  isArchived,
   NormalizedLocationSchema,
   RemoteEligibilitySchema,
   type JobDetail,
@@ -65,6 +67,7 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
       workplaceType: row.workplace_type,
       firstSeenAt: row.first_seen_at.toISOString(),
       postedAt: iso(row.posted_at),
+      archived: isArchived(row.posted_at, row.first_seen_at, now()),
       applyUrl: row.apply_url,
       sources: row.sources,
     };
@@ -89,7 +92,7 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
 
     async listJobs(query: JobListQuery): Promise<JobListResponse> {
       const since = query.since ? new Date(query.since) : null;
-      const { rows, ...counts } = await repository.listJobs(query, since);
+      const { rows, ...counts } = await repository.listJobs(query, since, ageCutoffs(now()).archiveBefore);
       return { jobs: rows.map(summary), ...counts };
     },
 

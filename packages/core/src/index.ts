@@ -1,4 +1,5 @@
 export * from "./catalog/contracts";
+export * from "./catalog/freshness";
 export * from "./catalog/html";
 export * from "./catalog/identity";
 export * from "./catalog/job";

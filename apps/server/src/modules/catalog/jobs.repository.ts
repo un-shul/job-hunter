@@ -10,12 +10,20 @@ export interface SourceRef {
   attribution: { label: string; href: string } | null;
 }
 
-type Facet = "fit" | "level" | "role";
+type Facet = "fit" | "level" | "role" | "age";
+
+/** The date a job's age counts from. Mirrors core `postedOn` (ADR 0011). */
+const POSTED_ON = sql<Date>`least(coalesce(p.posted_at, p.first_seen_at), p.first_seen_at)`;
 
 export function createJobsRepository(db: Db) {
   /** Filters shared by the list and its counts. A facet's counts leave out that facet's own filter. */
-  function filtered(q: JobListQuery, since: Date | null, except: Facet | null = null) {
+  function filtered(q: JobListQuery, since: Date | null, archiveBefore: Date, except: Facet | null = null) {
     let query = db.selectFrom("job_posting as p").where("p.status", "=", "open");
+    if (except !== "age" && !(q.age.includes("current") && q.age.includes("archived"))) {
+      query = q.age.includes("current")
+        ? query.where(sql<boolean>`${POSTED_ON} >= ${archiveBefore}`)
+        : query.where(sql<boolean>`${POSTED_ON} < ${archiveBefore}`);
+    }
     if (except !== "fit") query = query.where("p.location_fit", "in", q.fit);
     if (except !== "level") query = query.where("p.level_fit", "in", q.level);
     if (except !== "role") query = query.where("p.role_family", "in", q.role);
@@ -29,12 +37,13 @@ export function createJobsRepository(db: Db) {
   async function countBy<K extends string>(
     q: JobListQuery,
     since: Date | null,
+    archiveBefore: Date,
     facet: Facet,
     column: "location_fit" | "level_fit" | "role_family",
     keys: readonly K[],
   ): Promise<Record<K, number>> {
     const value = sql.ref(`p.${column}`);
-    const rows = await filtered(q, since, facet)
+    const rows = await filtered(q, since, archiveBefore, facet)
       .select([sql<string>`${value}`.as("value"), (eb) => eb.fn.countAll<string>().as("n")])
       .groupBy(value)
       .execute();
@@ -55,8 +64,9 @@ export function createJobsRepository(db: Db) {
   )`;
 
   return {
-    async listJobs(q: JobListQuery, since: Date | null) {
-      const base = filtered(q, since);
+    /** `archiveBefore`: jobs posted before this are archived. The service passes it from the app clock. */
+    async listJobs(q: JobListQuery, since: Date | null, archiveBefore: Date) {
+      const base = filtered(q, since, archiveBefore);
       const rows = await base
         .select([
           "p.id",
@@ -75,23 +85,33 @@ export function createJobsRepository(db: Db) {
           "p.apply_url",
           activeSources.as("sources"),
         ])
-        .$if(!!q.q, (qb) => qb.orderBy(sql`ts_rank(p.search_tsv, websearch_to_tsquery('english', ${q.q}))`, "desc"))
-        .orderBy("p.first_seen_at", "desc")
+        .$if(q.sort === "match" && !!q.q, (qb) =>
+          qb.orderBy(sql`ts_rank(p.search_tsv, websearch_to_tsquery('english', ${q.q}))`, "desc"),
+        )
+        .$if(q.sort === "seen", (qb) => qb.orderBy("p.first_seen_at", "desc"))
+        .orderBy(POSTED_ON, "desc")
         .orderBy("p.id", "desc")
         .limit(q.limit)
         .offset(q.offset)
         .execute();
 
-      const [total, fitCounts, levelCounts, roleCounts] = await Promise.all([
+      const [total, fitCounts, levelCounts, roleCounts, ageCounts] = await Promise.all([
         base
           .select((eb) => eb.fn.countAll<string>().as("n"))
           .executeTakeFirstOrThrow()
           .then((r) => Number(r.n)),
-        countBy(q, since, "fit", "location_fit", LocationFitSchema.options),
-        countBy(q, since, "level", "level_fit", LEVEL_FITS),
-        countBy(q, since, "role", "role_family", ROLE_FAMILIES),
+        countBy(q, since, archiveBefore, "fit", "location_fit", LocationFitSchema.options),
+        countBy(q, since, archiveBefore, "level", "level_fit", LEVEL_FITS),
+        countBy(q, since, archiveBefore, "role", "role_family", ROLE_FAMILIES),
+        filtered(q, since, archiveBefore, "age")
+          .select([
+            sql<string>`count(*) FILTER (WHERE ${POSTED_ON} >= ${archiveBefore})`.as("current"),
+            sql<string>`count(*) FILTER (WHERE ${POSTED_ON} < ${archiveBefore})`.as("archived"),
+          ])
+          .executeTakeFirstOrThrow()
+          .then((r) => ({ current: Number(r.current), archived: Number(r.archived) })),
       ]);
-      return { rows, total, fitCounts, levelCounts, roleCounts };
+      return { rows, total, fitCounts, levelCounts, roleCounts, ageCounts };
     },
 
     async getJob(id: number) {

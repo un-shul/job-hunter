@@ -6,7 +6,7 @@ A personal, local-first job-search tool. It finds every relevant newly posted so
 - Decisions: [docs/adr/](docs/adr/)
 - Source research, with links and what couldn't be verified: [docs/research/](docs/research/)
 
-**Status:** Phase 1 (discovery) is done: 63 company boards on Greenhouse, Lever and Ashby, plus Himalayas, are polled on a schedule. Phase 2 has started. Every job is tagged by level (fits SDE-1, stretch, not stated, senior, internship) and by role family. By default the list shows SDE-1-level backend, frontend, full-stack, general SWE and data/ML/AI jobs. Progress and decisions: [phase 1](docs/plans/phase-1-discovery.md), [phase 2](docs/plans/phase-2-search-and-ranking.md).
+**Status:** Phase 1 (discovery) is done: 63 company boards on Greenhouse, Lever and Ashby, plus Himalayas, are polled on a schedule. Phase 2 has started. Every job is tagged by level (fits SDE-1, stretch, not stated, senior, internship) and by role family. By default the list shows SDE-1-level backend, frontend, full-stack, general SWE and data/ML/AI jobs posted in the last 30 days, newest posted first. Jobs posted 30–60 days ago are archived (one click away). Older ones are deleted automatically. Progress and decisions: [phase 1](docs/plans/phase-1-discovery.md), [phase 2](docs/plans/phase-2-search-and-ranking.md).
 
 ## Setup (macOS)
 

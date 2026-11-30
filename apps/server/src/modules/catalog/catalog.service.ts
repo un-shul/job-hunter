@@ -1,9 +1,11 @@
 import {
+  ageCutoffs,
   BlockedError,
   canonicalizeUrl,
   classifyLocationFit,
   HttpStatusError,
   htmlToText,
+  isTooOldToStore,
   JOB_TAG_RULES_VERSION,
   nextRunAt,
   NormalizedJobSchema,
@@ -45,6 +47,8 @@ export interface RunSummary {
   recordsSeen: number;
   recordsChanged: number;
   rejected: number;
+  /** Posted more than 60 days ago: not stored (ADR 0011). */
+  tooOld: number;
   jobsNew: number;
   jobsClosed: number;
   error: string | null;
@@ -73,7 +77,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
     /** A board's company, or a lookup by name for feeds that span many companies. */
     company: CompanyRef | ((name: string) => Promise<CompanyRef | null>) | null,
     at: Date,
-  ): Promise<"new" | "updated" | "rejected"> {
+  ): Promise<"new" | "updated" | "rejected" | "too_old"> {
     const { json: payloadJson, hash: contentHash } = payload;
     const boardCompany = typeof company === "function" ? null : company;
 
@@ -94,6 +98,8 @@ export function createCatalogService(deps: CatalogServiceDeps) {
     }
 
     const job = valid.data;
+    // Nothing is written, so a job deleted for age doesn't come back while its source keeps listing it.
+    if (isTooOldToStore(job.postedAt, at)) return "too_old";
     // Feeds list many companies. Link a job to a registry company when the name matches exactly
     // (by the registry key). Fuzzy matching is Phase 3.
     const resolved = typeof company === "function" ? await company(job.companyName) : company;
@@ -204,7 +210,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
      * Hourly. Sources whose terms require it (Himalayas) have expired jobs deleted, raw payloads included.
      * Other postings past their expiry are closed.
      */
-    async expire(): Promise<{ purged: number; closed: number }> {
+    async expire(): Promise<{ purged: number; closed: number; deleted: number }> {
       const at = now();
       const purgeConnectors = new Set(
         Object.values(connectors)
@@ -216,8 +222,10 @@ export function createCatalogService(deps: CatalogServiceDeps) {
         .map((t) => t.id);
       const purged = await repository.purgeExpiredFromTargets(purgeTargets, at);
       const closed = await repository.closeExpired(at);
-      if (purged || closed) log.info({ purged, closed }, "expired postings handled");
-      return { purged, closed };
+      // Posted more than 60 days ago (ADR 0011): the job, its listings and its raw payloads, in one transaction.
+      const deleted = await transaction((tx) => tx.deleteOldPostings(ageCutoffs(at).deleteBefore));
+      if (purged || closed || deleted) log.info({ purged, closed, deleted }, "expired postings handled");
+      return { purged, closed, deleted };
     },
 
     /**
@@ -263,6 +271,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
         recordsSeen: 0,
         recordsChanged: 0,
         rejected: 0,
+        tooOld: 0,
         jobsNew: 0,
         jobsClosed: 0,
         error: null,
@@ -302,6 +311,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
             }
             const result = await ingestRecord(target, connector, config, record, { json, hash }, company, startedAt);
             if (result === "rejected") summary.rejected++;
+            else if (result === "too_old") summary.tooOld++;
             else {
               summary.recordsChanged++;
               if (result === "new") summary.jobsNew++;

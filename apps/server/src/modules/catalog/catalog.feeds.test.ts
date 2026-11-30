@@ -121,7 +121,7 @@ describe("catalog feeds (Himalayas, end to end against Postgres)", () => {
   it("deletes jobs past their expiry, raw payloads included, as the source's terms require", async () => {
     clock = new Date(T0.getTime() + 3 * DAY); // "Unknown Co" expired after 2 days; Atlan's runs 30
     const rawBefore = await schema.db.selectFrom("raw_job_record").select("external_id").execute();
-    expect(await service.expire()).toEqual({ purged: 1, closed: 0 });
+    expect(await service.expire()).toEqual({ purged: 1, closed: 0, deleted: 0 });
 
     expect((await postings()).map((p) => p.company_name)).toEqual(["Atlan"]);
     const rawAfter = await schema.db.selectFrom("raw_job_record").select("external_id").execute();
@@ -153,7 +153,7 @@ describe("catalog feeds (Himalayas, end to end against Postgres)", () => {
     );
 
     clock = new Date(T0.getTime() + 31 * DAY);
-    expect(await service.expire()).toEqual({ purged: 0, closed: 1 });
+    expect(await service.expire()).toEqual({ purged: 0, closed: 1, deleted: 0 });
     expect((await postings())[0]).toMatchObject({ company_name: "Atlan", status: "closed" });
   });
 });

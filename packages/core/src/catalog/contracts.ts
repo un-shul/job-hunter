@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AGES } from "./freshness";
 import { CompensationSchema, NormalizedLocationSchema, RemoteEligibilitySchema } from "./job";
 import { LEVEL_FITS } from "./level";
 import { ROLE_FAMILIES, TARGET_ROLE_FAMILIES } from "./roles";
@@ -8,6 +9,10 @@ import { ROLE_FAMILIES, TARGET_ROLE_FAMILIES } from "./roles";
 export const LocationFitSchema = z.enum(["india", "remote_india", "unknown", "mismatch"]);
 export const LevelFitSchema = z.enum(LEVEL_FITS);
 export const RoleFamilySchema = z.enum(ROLE_FAMILIES);
+/** "current": posted within 30 days. "archived": 30–60 days. Older jobs are deleted (ADR 0011). */
+export const AgeSchema = z.enum(AGES);
+/** "posted": newest posted first. "seen": newest to us first. "match": best search match (needs `q`). */
+export const JobSortSchema = z.enum(["posted", "seen", "match"]);
 
 /** Recall first (ADR 0004): by default, show everything except certain mismatches. */
 export const DEFAULT_FITS = ["india", "remote_india", "unknown"] as const;
@@ -15,6 +20,7 @@ export const DEFAULT_FITS = ["india", "remote_india", "unknown"] as const;
 export const DEFAULT_LEVELS = ["fits", "stretch", "unstated"] as const;
 /** Your target roles (ADR 0010). Everything else is one click away. */
 export const DEFAULT_ROLES = TARGET_ROLE_FAMILIES;
+export const DEFAULT_AGES = ["current"] as const;
 
 /** "india,unknown" -> ["india", "unknown"], as query strings carry it. */
 const splitCsv = (s: string) =>
@@ -25,6 +31,7 @@ const splitCsv = (s: string) =>
 const FitListSchema = z.string().transform(splitCsv).pipe(z.array(LocationFitSchema).min(1));
 const LevelListSchema = z.string().transform(splitCsv).pipe(z.array(LevelFitSchema).min(1));
 const RoleListSchema = z.string().transform(splitCsv).pipe(z.array(RoleFamilySchema).min(1));
+const AgeListSchema = z.string().transform(splitCsv).pipe(z.array(AgeSchema).min(1));
 
 export const JobListQuerySchema = z.object({
   /** "new": first seen after `since`. "all": every open job. */
@@ -33,6 +40,8 @@ export const JobListQuerySchema = z.object({
   fit: FitListSchema.default([...DEFAULT_FITS]),
   level: LevelListSchema.default([...DEFAULT_LEVELS]),
   role: RoleListSchema.default([...DEFAULT_ROLES]),
+  age: AgeListSchema.default([...DEFAULT_AGES]),
+  sort: JobSortSchema.default("posted"),
   q: z.string().trim().max(200).optional(),
   companyId: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -59,7 +68,10 @@ export const JobSummarySchema = z.object({
   roleFamily: RoleFamilySchema,
   workplaceType: z.enum(["onsite", "hybrid", "remote"]).nullable(),
   firstSeenAt: z.iso.datetime(),
+  /** When the source says the job was posted. Null when it doesn't say. */
   postedAt: z.iso.datetime().nullable(),
+  /** Posted 30–60 days ago (ADR 0011). */
+  archived: z.boolean(),
   applyUrl: z.string(),
   sources: z.array(JobSourceRefSchema),
 });
@@ -76,6 +88,7 @@ export const JobListResponseSchema = z.object({
   fitCounts: z.record(LocationFitSchema, z.number().int()),
   levelCounts: z.record(LevelFitSchema, z.number().int()),
   roleCounts: z.record(RoleFamilySchema, z.number().int()),
+  ageCounts: z.record(AgeSchema, z.number().int()),
 });
 export type JobListResponse = z.infer<typeof JobListResponseSchema>;
 
