@@ -56,7 +56,8 @@ export interface RunSummary {
 
 /** Below this many active listings, an empty response is believable (a small board really emptied). */
 const EMPTY_LISTING_GUARD = 3;
-const POLL_INTERVAL_MINUTES = { normal: 120, high: 60 } as const;
+/** Hourly: about 1,500 small requests a day across the ATS hosts, each spaced a second or more apart. */
+const POLL_INTERVAL_MINUTES = { normal: 60, high: 30 } as const;
 
 /**
  * Discovery: turn verified boards into poll targets, and run one poll end to end:

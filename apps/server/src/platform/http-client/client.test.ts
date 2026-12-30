@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { silentLogger } from "../../test-support/database";
-import { createPoliteHttpClient, parseRetryAfter, USER_AGENT, type PoliteHttpClientOptions } from "./client";
+import { createPoliteHttpClient, parseRetryAfter, redactUrl, USER_AGENT, type PoliteHttpClientOptions } from "./client";
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 
@@ -110,6 +110,38 @@ describe("polite HTTP client", () => {
       reason: "robots",
     });
     expect(pathsRequested()).toEqual(["/robots.txt"]);
+  });
+
+  // ADR 0012: Adzuna's API host disallows every bot, but issues us a key and its terms permit our use.
+  it("skips robots.txt only for a host with an explicit keyed-API exemption", async () => {
+    routes["/robots.txt"] = text("User-agent: *\nDisallow: /");
+    routes["/v1/api/jobs"] = json({ results: [] });
+    const exempt = client({ hostRules: { "127.0.0.1": { robotsExempt: true } } });
+    await expect(exempt.get(`${base}/v1/api/jobs`)).resolves.toMatchObject({ status: 200 });
+    expect(pathsRequested()).toEqual(["/v1/api/jobs"]); // robots.txt never fetched
+
+    await expect(client().get(`${base}/v1/api/jobs`)).rejects.toMatchObject({ reason: "robots" }); // everyone else
+  });
+
+  it("slows a host down to its own minimum interval", async () => {
+    routes["/a"] = json({});
+    routes["/b"] = json({});
+    const http = client({ minHostIntervalMs: 1000, hostRules: { "127.0.0.1": { minIntervalMs: 3000 } } });
+    await http.get(`${base}/a`);
+    await http.get(`${base}/b`);
+    expect(sleeps).toEqual([1000, 3000]); // robots.txt -> /a uses the default; /a -> /b the host's own
+  });
+
+  it("never puts credentials from the URL into errors", async () => {
+    routes["/jobs"] = text("down", 500);
+    const err: unknown = await client({ minHostIntervalMs: 0, maxRetries: 0 })
+      .get(`${base}/jobs?app_id=me&app_key=s3cret&what=sde`)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TransientHttpError);
+    expect(JSON.stringify({ ...(err as object), message: (err as Error).message })).not.toMatch(/s3cret|app_id=me/);
+    expect(redactUrl(new URL("https://api.adzuna.com/v1/api/jobs/in/search/1?app_id=a&app_key=b&what=sde"))).toBe(
+      "https://api.adzuna.com/v1/api/jobs/in/search/1?app_id=REDACTED&app_key=REDACTED&what=sde",
+    );
   });
 
   it("treats a missing robots.txt (404) as allow-all", async () => {

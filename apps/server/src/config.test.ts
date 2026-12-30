@@ -18,6 +18,13 @@ describe("loadConfig", () => {
     expect(prod.allowedOrigins.has("http://127.0.0.1:4870")).toBe(true);
   });
 
+  it("turns Adzuna on only with both key parts, and treats empty values as unset", () => {
+    expect(loadConfig({}).adzuna).toBeNull();
+    expect(loadConfig({ ADZUNA_APP_ID: "", ADZUNA_APP_KEY: "" }).adzuna).toBeNull(); // a fresh copy of .env.example
+    expect(loadConfig({ ADZUNA_APP_ID: "id", ADZUNA_APP_KEY: "key" }).adzuna).toEqual({ appId: "id", appKey: "key" });
+    expect(() => loadConfig({ ADZUNA_APP_ID: "id" })).toThrow(/both ADZUNA_APP_ID and ADZUNA_APP_KEY/);
+  });
+
   it("can turn workers off", () => {
     expect(loadConfig({ JOBHUNTER_WORKERS: "off" }).workersEnabled).toBe(false);
   });

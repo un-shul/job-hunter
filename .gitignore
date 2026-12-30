@@ -7,6 +7,7 @@ coverage/
 # Never commit local configuration or secrets.
 .env
 .env.*
+!.env.example
 
 # Personal data lives in ~/Library/Application Support/JobHunter, never in the repo.
 # This is a safety net in case a data directory is ever pointed here by mistake.

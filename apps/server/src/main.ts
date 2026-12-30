@@ -2,6 +2,7 @@ import { loadConfig } from "./config";
 import { registerCatalogJobs } from "./modules/catalog/catalog.jobs";
 import { createCatalogRepository, type CatalogRepository } from "./modules/catalog/catalog.repository";
 import { createCatalogService } from "./modules/catalog/catalog.service";
+import { ADZUNA_HOST_RULES, createConnectors, feedTargets } from "./modules/catalog/connectors";
 import { registerJobsController } from "./modules/catalog/jobs.controller";
 import { createJobsRepository } from "./modules/catalog/jobs.repository";
 import { createJobsService } from "./modules/catalog/jobs.service";
@@ -33,7 +34,8 @@ async function main(): Promise<void> {
   const db = createDb(pool);
   const queue = await startQueue({ connectionString: config.databaseUrl, log });
   // The only way the app talks to job sources: robots.txt, spacing, retries, hard stops (ADR 0005).
-  const http = createPoliteHttpClient({ log });
+  const http = createPoliteHttpClient({ log, hostRules: config.adzuna ? ADZUNA_HOST_RULES : {} });
+  log.info(`Adzuna India: ${config.adzuna ? "on" : "off (no key in .env)"}`);
   const now = () => new Date();
 
   // Modules: repository -> service -> controller / jobs
@@ -52,6 +54,8 @@ async function main(): Promise<void> {
     http,
     now,
     log,
+    connectors: createConnectors({ adzuna: config.adzuna }),
+    feedTargets: feedTargets({ adzuna: config.adzuna !== null }),
   });
 
   // Level and role tags made by older rules are refreshed from stored data before anything reads them.

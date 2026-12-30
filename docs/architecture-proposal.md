@@ -740,6 +740,7 @@ Google's new [Workspace AI Tools Addendum](https://workspace.google.com/terms/ai
 | Level (fits SDE-1, stretch, not stated, senior, internship) and role are visible default filters with counts. This amends 0004's "seniority is soft". | [0009](adr/0009-level-and-role-filters.md) |
 | Target roles: general SWE/SDE, backend, frontend, full stack, data/ML/AI. Mobile, DevOps, QA, systems, security and solutions are hidden with counts. | [0010](adr/0010-target-role-families.md) |
 | Job age: sort by posted date. Archive at 30 days, delete at 60, and don't re-import. | [0011](adr/0011-job-age-archive-and-delete.md) |
+| robots.txt exception for official keyed APIs whose terms permit our use (Adzuna India) | [0012](adr/0012-keyed-api-robots-exception.md) |
 
 **Seed list:** done in Phase 1.7. 115 companies, 63 of them polled. Add your own from the Companies page, or edit `apps/server/seed/companies.json`.
 

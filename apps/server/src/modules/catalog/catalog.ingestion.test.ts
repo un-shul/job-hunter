@@ -95,7 +95,7 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
     expect(targets[0]).toMatchObject({
       connector_id: "greenhouse",
       config: { boardKey: "acme" },
-      interval_minutes: 120,
+      interval_minutes: 60,
     });
     targetId = targets[0]!.id;
     expect(await service.dueTargetIds()).toEqual([targetId]);
@@ -140,7 +140,7 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
     expect(us?.level_fit).toBe("senior");
 
     expect(await target()).toMatchObject({ health: "ok", consecutive_failures: 0, last_ok_at: clock });
-    expect((await target()).next_run_at.getTime() - clock.getTime()).toBe(120 * 60_000);
+    expect((await target()).next_run_at.getTime() - clock.getTime()).toBe(60 * 60_000);
   });
 
   it("an unchanged board writes no new raw records and keeps first-seen times", async () => {

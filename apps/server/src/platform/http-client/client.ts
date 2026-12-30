@@ -35,6 +35,12 @@ export interface PoliteHttpClientOptions {
   timeoutMs?: number;
   /** Retries after the first attempt. */
   maxRetries?: number;
+  /**
+   * Per-host rules, by hostname. `robotsExempt` is only for an official API that issues us a key and whose
+   * terms permit our use (ADR 0012); every other politeness rule still applies. `minIntervalMs` slows a host
+   * down to its documented rate limit.
+   */
+  hostRules?: Readonly<Record<string, HostRule>>;
   /** If a server asks us to wait longer than this, give up for this run instead of blocking a worker. */
   maxRetryAfterMs?: number;
   maxRedirects?: number;
@@ -44,7 +50,22 @@ export interface PoliteHttpClientOptions {
   robotsFailureTtlMs?: number;
 }
 
+export interface HostRule {
+  robotsExempt?: true;
+  minIntervalMs?: number;
+}
+
 const HOUR = 60 * 60 * 1000;
+/** Query parameters that carry credentials (Adzuna's app_id and app_key). Never logged, never kept in errors. */
+const SECRET_PARAMS = /^(app_id|app_key|api_key|apikey|key|token|access_token|client_secret)$/i;
+
+/** The URL with credential parameters masked: for logs and error messages, which end up on screen and on disk. */
+export function redactUrl(url: URL): string {
+  if (![...url.searchParams.keys()].some((k) => SECRET_PARAMS.test(k))) return url.href;
+  const safe = new URL(url.href);
+  for (const key of [...safe.searchParams.keys()]) if (SECRET_PARAMS.test(key)) safe.searchParams.set(key, "REDACTED");
+  return safe.href;
+}
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 const FORBIDDEN = new Set([401, 403, 406, 451]);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
@@ -78,6 +99,7 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
   const maxBodyBytes = options.maxBodyBytes ?? 50 * 1024 * 1024;
   const robotsTtlMs = options.robotsTtlMs ?? 24 * HOUR;
   const robotsFailureTtlMs = options.robotsFailureTtlMs ?? HOUR;
+  const hostRules = options.hostRules ?? {};
 
   const hosts = new Map<string, HostState>();
   const robotsCache = new Map<string, CachedRobots>();
@@ -108,7 +130,12 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
     const cached = robotsCache.get(url.origin);
     if (cached && cached.expiresAt > now()) {
       if (cached.policy === "unavailable") {
-        throw new TransientHttpError(`robots.txt for ${url.origin} is temporarily unavailable`, url.href, null, null);
+        throw new TransientHttpError(
+          `robots.txt for ${url.origin} is temporarily unavailable`,
+          redactUrl(url),
+          null,
+          null,
+        );
       }
       return cached.policy;
     }
@@ -134,7 +161,12 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
     const ttl = policy === "unavailable" ? robotsFailureTtlMs : robotsTtlMs;
     robotsCache.set(url.origin, { policy, expiresAt: now() + ttl });
     if (policy === "unavailable") {
-      throw new TransientHttpError(`robots.txt for ${url.origin} is temporarily unavailable`, url.href, null, null);
+      throw new TransientHttpError(
+        `robots.txt for ${url.origin} is temporarily unavailable`,
+        redactUrl(url),
+        null,
+        null,
+      );
     }
     return policy;
   }
@@ -152,14 +184,18 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
   async function retryNetworkFailure(err: unknown, url: URL, attempt: number, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) throw err; // the caller cancelled: don't retry
     if (attempt >= maxRetries) {
-      throw new TransientHttpError(`Request failed: ${describe(err)}`, url.href, null, null, { cause: err });
+      throw new TransientHttpError(`Request failed: ${describe(err)}`, redactUrl(url), null, null, { cause: err });
     }
-    log.warn({ url: url.href, attempt, err }, "request failed, retrying");
+    log.warn({ url: redactUrl(url), attempt, err }, "request failed, retrying");
     await backoff(attempt, null);
   }
 
   async function attemptWithRetries(url: URL, robots: RobotsPolicy, opts: HttpGetOptions): Promise<Outcome> {
-    const intervalMs = Math.max(minHostIntervalMs, (robots.crawlDelaySeconds ?? 0) * 1000);
+    const intervalMs = Math.max(
+      minHostIntervalMs,
+      hostRules[url.hostname]?.minIntervalMs ?? 0,
+      (robots.crawlDelaySeconds ?? 0) * 1000,
+    );
     const accept = opts.accept ?? "application/json";
 
     for (let attempt = 0; ; attempt++) {
@@ -174,10 +210,10 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
         await retryNetworkFailure(err, url, attempt, opts.signal);
         continue;
       }
-      if (challenge) throw new BlockedError("challenge", url.href, res.status, challenge);
+      if (challenge) throw new BlockedError("challenge", redactUrl(url), res.status, challenge);
       if (FORBIDDEN.has(res.status)) {
         await discard(res);
-        throw new BlockedError("forbidden", url.href, res.status);
+        throw new BlockedError("forbidden", redactUrl(url), res.status);
       }
 
       if (RETRYABLE.has(res.status)) {
@@ -186,19 +222,19 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
         if (retryAfterMs !== null && retryAfterMs > maxRetryAfterMs) {
           throw new TransientHttpError(
             `HTTP ${res.status}; asked to wait ${retryAfterMs} ms`,
-            url.href,
+            redactUrl(url),
             res.status,
             retryAfterMs,
           );
         }
         if (attempt < maxRetries) {
-          log.warn({ url: url.href, status: res.status, attempt }, "retryable response, backing off");
+          log.warn({ url: redactUrl(url), status: res.status, attempt }, "retryable response, backing off");
           await backoff(attempt, retryAfterMs);
           continue;
         }
         throw new TransientHttpError(
           `HTTP ${res.status} after ${attempt + 1} attempts`,
-          url.href,
+          redactUrl(url),
           res.status,
           retryAfterMs,
         );
@@ -207,13 +243,14 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
       if (REDIRECTS.has(res.status)) {
         await discard(res);
         const location = res.headers.get("location");
-        if (!location) throw new HttpStatusError(`HTTP ${res.status} without a Location header`, url.href, res.status);
+        if (!location)
+          throw new HttpStatusError(`HTTP ${res.status} without a Location header`, redactUrl(url), res.status);
         return { kind: "redirect", location };
       }
 
       if (res.status < 200 || res.status >= 300) {
         await discard(res);
-        throw new HttpStatusError(`HTTP ${res.status}`, url.href, res.status);
+        throw new HttpStatusError(`HTTP ${res.status}`, redactUrl(url), res.status);
       }
 
       let body: string;
@@ -235,15 +272,16 @@ export function createPoliteHttpClient(options: PoliteHttpClientOptions): HttpPo
     async get(target, opts = {}) {
       let url = new URL(target);
       for (let hop = 0; hop <= maxRedirects; hop++) {
-        const robots = await robotsFor(url);
+        // A keyed API whose terms permit our use (ADR 0012) is exempt from robots.txt, and only that.
+        const robots = hostRules[url.hostname]?.robotsExempt ? ALLOW_ALL : await robotsFor(url);
         if (!robots.isAllowed(url.pathname + url.search)) {
-          throw new BlockedError("robots", url.href, null, "disallowed by robots.txt");
+          throw new BlockedError("robots", redactUrl(url), null, "disallowed by robots.txt");
         }
         const outcome = await attemptWithRetries(url, robots, opts);
         if (outcome.kind === "response") return outcome.response;
         url = new URL(outcome.location, url);
       }
-      throw new HttpStatusError(`More than ${maxRedirects} redirects`, target, 310);
+      throw new HttpStatusError(`More than ${maxRedirects} redirects`, redactUrl(new URL(target)), 310);
     },
   };
 }
@@ -266,7 +304,7 @@ async function readBody(res: Response, url: URL, maxBytes: number, truncate: boo
   const declared = Number(res.headers.get("content-length"));
   if (!truncate && Number.isFinite(declared) && declared > maxBytes) {
     await discard(res);
-    throw new HttpError(`Response too large (${declared} bytes > ${maxBytes})`, url.href);
+    throw new HttpError(`Response too large (${declared} bytes > ${maxBytes})`, redactUrl(url));
   }
   if (!res.body) return "";
 
@@ -280,7 +318,7 @@ async function readBody(res: Response, url: URL, maxBytes: number, truncate: boo
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel();
-      if (!truncate) throw new HttpError(`Response too large (> ${maxBytes} bytes)`, url.href);
+      if (!truncate) throw new HttpError(`Response too large (> ${maxBytes} bytes)`, redactUrl(url));
       chunks.push(value.subarray(0, value.byteLength - (size - maxBytes)));
       break;
     }
