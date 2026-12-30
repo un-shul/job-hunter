@@ -218,6 +218,7 @@ describe("jobs API (read side, against Postgres)", () => {
       systems: 0,
       security: 0,
       solutions: 1, // Technical Support Engineer
+      ai_gig: 0,
       other: 1, // Account Executive
       qa: 2, // the 40-day-old QA job is archived, so the age filter leaves it out
     });

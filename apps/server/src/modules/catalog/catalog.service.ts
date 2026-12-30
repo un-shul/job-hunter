@@ -122,7 +122,12 @@ export function createCatalogService(deps: CatalogServiceDeps) {
       compensation: job.compensation,
       locationFit: classifyLocationFit(job),
       tags: {
-        ...tagJob({ title: job.title, descriptionText, employmentType: job.employmentType }),
+        ...tagJob({
+          title: job.title,
+          companyName: job.companyName,
+          descriptionText,
+          employmentType: job.employmentType,
+        }),
         rulesVersion: JOB_TAG_RULES_VERSION,
       },
       postedAt: job.postedAt,
@@ -242,7 +247,12 @@ export function createCatalogService(deps: CatalogServiceDeps) {
         await repository.setPostingTags(
           rows.map((r) => ({
             id: r.id,
-            tags: tagJob({ title: r.title, descriptionText: r.description_text, employmentType: r.employment_type }),
+            tags: tagJob({
+              title: r.title,
+              companyName: r.company_name,
+              descriptionText: r.description_text,
+              employmentType: r.employment_type,
+            }),
           })),
           JOB_TAG_RULES_VERSION,
         );

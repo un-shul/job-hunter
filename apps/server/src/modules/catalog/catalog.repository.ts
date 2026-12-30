@@ -304,7 +304,7 @@ export function createCatalogRepository(db: Db) {
     async listPostingsToRetag(rulesVersion: number, afterId: number, limit: number) {
       return db
         .selectFrom("job_posting")
-        .select(["id", "title", "description_text", "employment_type"])
+        .select(["id", "title", "company_name", "description_text", "employment_type"])
         .where("tag_rules_version", "<", rulesVersion)
         .where("id", ">", afterId)
         .orderBy("id")

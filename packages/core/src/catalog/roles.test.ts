@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyRole, TARGET_ROLE_FAMILIES, type RoleFamily } from "./roles";
+import { classifyRole, isAiTrainingGig, TARGET_ROLE_FAMILIES, type RoleFamily } from "./roles";
 
 /** Real titles from the 63 seeded boards and Himalayas, 2026-11-29/30. */
 describe("classifyRole", () => {
@@ -153,6 +153,27 @@ describe("classifyRole", () => {
     ["Applications Engineer 2", "unclear"],
   ])("%j -> %s", (title, expected) => {
     expect(classifyRole(title)).toBe(expected);
+  });
+
+  // Real listings from Himalayas, 2026-12-30: AI-training gig work on data-labelling platforms, not jobs.
+  it.each<[string, string]>([
+    ["Software Engineer, Aerospace (AI Task Creation)", "G2i Inc."],
+    ["AI Developer - Fully Remote | Up to $140/hr", "Mercor"],
+    ["Backend Developer - Fully Remote | Upto $85/hr", "Mercor"],
+    ["Frontend Engineer", "micro1"],
+    ["TypeScript Engineer", "SME Careers"],
+    ["Software Engineer - Project Creation", "Alignerr"],
+    ["C Engineer - Codebase Specialist", "Some New Platform"], // by title, whoever posts it
+  ])("%j at %j is an AI-training gig", (title, company) => {
+    expect(isAiTrainingGig(title, company)).toBe(true);
+  });
+
+  it.each<[string, string]>([
+    ["Software Development Engineer 2", "Sarvam AI"],
+    ["Applied AI Engineer - AI Finance Agent", "Bjak"],
+    ["Frontend Engineer", "Rezifi"],
+  ])("%j at %j is a real job", (title, company) => {
+    expect(isAiTrainingGig(title, company)).toBe(false);
   });
 
   it("targets general, backend, frontend, full-stack and data/ML/AI roles, plus unplaceable engineering titles", () => {

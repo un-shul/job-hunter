@@ -159,6 +159,7 @@ export type RoleFamily =
   | "systems"
   | "security"
   | "solutions"
+  | "ai_gig"
   | "other";
 
 export interface JobPostingSourceTable {

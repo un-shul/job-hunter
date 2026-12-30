@@ -47,6 +47,7 @@ export const ROLE_LABELS = {
   systems: "Systems / Linux / embedded",
   security: "Security",
   solutions: "Support, sales & solutions",
+  ai_gig: "AI-training gigs",
   other: "Other roles",
 } as const;
 

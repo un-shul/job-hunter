@@ -28,6 +28,7 @@ export const ROLE_FAMILIES = [
   "systems",
   "security",
   "solutions",
+  "ai_gig",
   "other",
 ] as const;
 export type RoleFamily = (typeof ROLE_FAMILIES)[number];
@@ -52,6 +53,31 @@ const OTHER_ROLE_NOUN =
 
 /** Listings that aren't software jobs: AI-training gig work and talent pools. */
 const NOT_A_JOB = /\b(ai trainer|talent (community|pool|network))\b/i;
+
+/**
+ * AI-training gig work: paid tasks writing code to train AI models, posted as engineering jobs by
+ * data-labelling platforms. Not SDE roles. Found in the real list on 2026-12-30, where they were 28% of it.
+ */
+const AI_GIG_PLATFORMS = new Set([
+  "mercor",
+  "micro1",
+  "alignerr",
+  "g2i",
+  "sme careers",
+  "invisible technologies",
+  "outlier",
+  "dataannotation",
+]);
+const AI_GIG_TITLE =
+  /\b(ai task creation|codebase specialist|coding sessions?|ai coding expert|project creation)\b|\bup ?to \$\d+\s*\/\s*h(ou)?r\b/i;
+
+export function isAiTrainingGig(title: string, companyName: string): boolean {
+  const company = companyName
+    .toLowerCase()
+    .replace(/[.,]|\b(inc|llc|ltd)\b/g, "")
+    .trim();
+  return AI_GIG_PLATFORMS.has(company) || AI_GIG_TITLE.test(title);
+}
 
 /** Checked in order against the role segment. The first match wins. */
 const FAMILY_RULES: [RoleFamily, RegExp][] = [
@@ -125,7 +151,8 @@ const LEVEL_WORDS =
 /** "Engineer", "Staff Engineer", "Founding Engineer", "Systems Engineer" (Cloudflare's software title). */
 const BARE_ENGINEER = /^(founding |systems? )?(engineer|developer)s?$/;
 
-export function classifyRole(title: string): RoleFamily {
+export function classifyRole(title: string, companyName = ""): RoleFamily {
+  if (isAiTrainingGig(title, companyName)) return "ai_gig";
   if (NOT_A_JOB.test(title)) return "other";
 
   const segments = title

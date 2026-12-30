@@ -31,3 +31,9 @@ The targets live in core (`TARGET_ROLE_FAMILIES`) until the search profile makes
 - On 2026-11-30 the default view went from 241 jobs to 149: 64 general, 29 backend, 7 frontend, 13 full stack, 26 data/ML/AI and 10 unclear.
 - Canonical's "Ubuntu Software Engineer" roles, including 2 junior ones, count as systems (hidden), as decided. They're one click away.
 - Changing families needed a migration (`0006_role_families.sql`) and a rules-version bump to 2. Existing rows were re-tagged on start-up.
+
+## Addendum (2026-12-30): AI-training gigs
+
+The family *AI-training gigs* is added, hidden by default. It covers paid tasks writing code to train AI models, posted as engineering jobs by data-labelling platforms: Mercor, micro1, Alignerr, G2i, SME Careers, Invisible Technologies, Outlier and DataAnnotation. A listing counts if it comes from one of these platforms, or if its title gives it away ("AI Task Creation", "Codebase Specialist", "Up to $140/hr").
+
+On 2026-12-30 these were 40 of the 141 jobs in the default view, about 28%. Rules version 3 re-tagged every stored job.
