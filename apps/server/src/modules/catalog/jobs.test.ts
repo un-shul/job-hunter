@@ -272,6 +272,35 @@ describe("jobs API (read side, against Postgres)", () => {
     ]);
   });
 
+  it("marks jobs applied or hidden: they leave the list to review, counted, and come back on request", async () => {
+    const mark = (id: number, body: unknown, origin = ORIGIN) =>
+      app.inject({
+        method: "POST",
+        url: `/api/jobs/${id}/mark`,
+        headers: { host: HOST, origin, "content-type": "application/json" },
+        payload: JSON.stringify(body),
+      });
+    const before = await list();
+    const [first, second] = before.jobs;
+    expect(before.statusCounts).toEqual({ none: 4, applied: 0, hidden: 0 });
+
+    expect((await mark(first!.id, { mark: "applied" })).json()).toEqual({ id: first!.id, mark: "applied" });
+    expect((await mark(second!.id, { mark: "hidden" })).statusCode).toBe(200);
+    const after = await list();
+    expect(titles(after)).not.toContain(first!.title);
+    expect(titles(after)).not.toContain(second!.title);
+    expect(after.statusCounts).toEqual({ none: 2, applied: 1, hidden: 1 });
+    expect((await list("?status=applied")).jobs.map((j) => [j.title, j.mark])).toEqual([[first!.title, "applied"]]);
+
+    expect((await mark(second!.id, { mark: null })).json()).toEqual({ id: second!.id, mark: null }); // undo
+    expect(titles(await list())).toContain(second!.title);
+    await mark(first!.id, { mark: null });
+
+    expect((await mark(999999, { mark: "hidden" })).statusCode).toBe(404);
+    expect((await mark(first!.id, { mark: "maybe" })).statusCode).toBe(400);
+    expect((await mark(first!.id, { mark: "hidden" }, "https://evil.example")).statusCode).toBe(403); // cross-site
+  });
+
   it("explains each job's level", async () => {
     const sde1 = (await list()).jobs.find((j) => j.title === "SDE-1 (Remote)");
     expect(sde1).toMatchObject({ levelFit: "fits", levelReason: 'Title says "SDE-1"', roleFamily: "general" });

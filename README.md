@@ -1,79 +1,126 @@
 # Job Hunter
 
-A personal, local-first job-search tool. It finds every relevant newly posted software engineering job from employers' public ATS boards and free job feeds, ranks them with explainable rules, and tracks what you applied to. It uses no LLM, costs ₹0 to run, and keeps all data on your Mac.
+**A free, private job search for software engineers in India, running on your own Mac.**
 
-- Design: [docs/architecture-proposal.md](docs/architecture-proposal.md)
-- Decisions: [docs/adr/](docs/adr/)
-- Source research, with links and what couldn't be verified: [docs/research/](docs/research/)
+Job Hunter checks the official job boards of 60+ tech companies every hour: Razorpay, CRED, Meesho and Groww; Stripe, Databricks, Cloudflare and other multinationals with India offices; and remote-first companies like GitLab. It shows you the fresh openings that fit what you're looking for: SDE-1 or SDE-2, backend, frontend, mobile, DevOps, AI/ML, and so on. It ranks them with a score you can read, and lets you mark what you've applied to.
 
-**Status:** Phase 1 (discovery) is done: 63 company boards on Greenhouse, Lever and Ashby are polled hourly, plus Himalayas and, with a free key, Adzuna India. Phase 2 has started. Every job is tagged by level (fits SDE-1, stretch, not stated, senior, internship) and by role family. By default the list shows SDE-1-level backend, frontend, full-stack, general SWE and data/ML/AI jobs posted in the last 30 days, newest posted first. Jobs posted 30–60 days ago are archived (one click away). Older ones are deleted automatically. Progress and decisions: [phase 1](docs/plans/phase-1-discovery.md), [phase 2](docs/plans/phase-2-search-and-ranking.md).
+- **Free, with no account:** it runs on your Mac, with no sign-up, no subscription and no AI service.
+- **Private:** your searches and the jobs you mark never leave your machine. The app only listens on your own Mac.
+- **Fair to the sites it reads:** it uses only official public job APIs, respects robots.txt, identifies itself honestly and waits a second or more between requests. It doesn't touch LinkedIn, Naukri, Indeed or anything that forbids automated access ([how sources are chosen](docs/adr/0005-source-compliance.md)).
 
-## Setup on a Mac
+## Install (macOS)
 
-On a new Mac, from a terminal:
+You need [Homebrew](https://brew.sh). Then, in Terminal:
 
 ```sh
 git clone https://github.com/un-shul/job-hunter.git
 cd job-hunter
-./scripts/setup-mac.sh          # Postgres, Node, databases, dependencies, .env, company list. Safe to re-run.
-./scripts/autostart-mac.sh install   # run in the background from now on, and at every login
+./scripts/setup-mac.sh                # installs Postgres and Node if needed, creates the databases, loads the company list
+./scripts/autostart-mac.sh install    # runs it in the background now and at every login
 ```
 
-The only prerequisite is [Homebrew](https://brew.sh). A new Mac starts with an empty database and fills it on the first polls, within minutes: nothing needs copying from another machine.
+Open **http://127.0.0.1:4870**. The first poll fills the list within a few minutes.
 
-**Adzuna India (optional, recommended).** It adds jobs from Indian employers the app can't poll directly. Register for a free key at [developer.adzuna.com](https://developer.adzuna.com), no card needed. Put both values in `.env` (created from `.env.example` by the setup script), then restart: `./scripts/autostart-mac.sh install` again, or stop and rerun `npm start`. The log shows `Adzuna India: on`.
+- **Polling:** company boards are checked every hour while your Mac is awake. After sleep or a restart, it catches up on its own.
+- **Background control:** `./scripts/autostart-mac.sh status` says whether it's running, and `uninstall` stops it. Logs are in `~/Library/Logs/jobhunter.log`.
+- **Without auto-start:** run `npm start` in the project folder and leave the window open.
+- **Linux and Windows:** not scripted yet. See [Manual setup](#manual-setup-any-os) below.
 
-**Running it yourself instead:** `npm start`. `./scripts/autostart-mac.sh status` says whether the background app is running, and `uninstall` removes it. Logs: `~/Library/Logs/jobhunter.log`.
+## Using it
 
-Open **http://127.0.0.1:4870**. Company boards are polled every hour and Adzuna every 3 hours, while the app runs and the Mac is awake. After sleep or a restart it catches up on its own.
+- **Looking for:** pick one or more levels (SDE-1 · SDE-2 · Senior) and one or more kinds of role:
+  - any software role · backend · frontend · full stack
+  - mobile · DevOps / SRE · AI / ML / data
+  - QA / SDET · systems · security
 
-- **Jobs** starts with **Looking for**: one or more levels (SDE-1, SDE-2, senior) and one or more kinds of role (any software, backend, frontend, mobile, DevOps, AI/ML, and more). It ranks and filters for that. The default is SDE-1 in any software role: jobs in India or remote-open-to-India, posted in the last 30 days, best match first. Hover a job's score to see why it ranks there. Jobs that arrived since your last visit carry a **New** badge. Four dropdowns (Location, Level, Role, Posted) show what they hide as counts, and nothing is silently dropped.
-- **Companies:** add any company by pasting its careers page, ATS board or a job link.
-- **Sources:** when every board and feed last answered, what failed, and known blind spots.
+  The list ranks and filters for that. The default is SDE-1, any software role.
+- **Best match:** every job has a score out of 100. Hover the score to see where its points came from:
+  - level and role, for what you're looking for;
+  - location: India, or remote and open to India;
+  - whether the company is one you track;
+  - how recently the job was posted.
 
-## Scripts
+  You can also sort by *Newest posted*.
+- **Filters:** Location, Level, Role, Posted and Status. Each shows how many jobs it hides, so nothing disappears silently.
+- **Applied and Hide:**
+  - Mark a job on its row or its page, and it leaves your *To review* list.
+  - Find marked jobs again under **Status**.
+  - Undo straight away from the notice that appears.
+- **New badge:** jobs that arrived since your last visit are marked **New**. Nothing is hidden because you saw it once.
+- **Freshness:** you see jobs posted in the last 30 days. Jobs posted 30–60 days ago are *archived* (one click away), and older ones are deleted automatically. Jobs you marked *Applied* are kept.
+- **Companies page:** add any company by pasting its careers page, its job board or one of its job links. The app checks the board against the provider's API before polling it.
+- **Sources page:** when each board last answered, anything failing, and companies the app can't poll (see [Limitations](#limitations)).
 
-| Command | What it does |
+## Where jobs come from
+
+| Source | What it covers |
 |---|---|
-| `npm start` | Build the UI and run the app on http://127.0.0.1:4870 (daily use) |
-| `npm run dev` | Development: server with auto-reload, plus the Vite UI on http://127.0.0.1:5173 |
-| `npm run seed` | Import or refresh `apps/server/seed/companies.json`. Safe to re-run. |
-| `npm run db:migrate` | Apply pending SQL migrations without starting the server |
-| `npm test` | Unit and integration tests. Integration tests use the `jobhunter_test` database. |
-| `npm run check` | Everything CI would run: typecheck, lint, format, architecture rules, tests |
-| `npm run deps:check` | Architecture and layering rules only (dependency-cruiser) |
-| `npm run format` | Apply Prettier |
+| Company job boards on **Greenhouse, Lever and Ashby** | 60+ companies, listed in [`apps/server/seed/companies.json`](apps/server/seed/companies.json). Every board was verified against its live API. |
+| **Himalayas** | Remote jobs open to candidates in India |
+| **Adzuna India** (optional) | Indian employers whose own career sites can't be polled. You need a free key from [developer.adzuna.com](https://developer.adzuna.com); put it in `.env` (see `.env.example`) and restart. It's off without a key. Why it's allowed despite its robots.txt: [ADR 0012](docs/adr/0012-keyed-api-robots-exception.md). |
 
-## Layout
+To track more companies, use the Companies page, or add entries to `companies.json` and run `npm run seed`. Seeding is safe to re-run, and every board is verified live before it's saved.
 
+## Limitations
+
+- **Some employers can't be polled.** Companies on Workday, SmartRecruiters, iCIMS, Darwinbox, Eightfold or custom career sites aren't covered directly: for example Swiggy, Flipkart, Microsoft, Google, Atlassian and PhonePe. The Sources page lists them. Adzuna covers some of them.
+- **Tags come from rules, not AI.** Level and role are read from job titles and descriptions. They're right most of the time, and each job shows the reason for its level. Expect the odd miss.
+- **Duplicates:** a job can appear twice when the company's board and Adzuna both list it.
+- **The Mac has to be on.** The app polls only while your Mac is awake, and it's set up for India.
+
+## Manual setup (any OS)
+
+You need PostgreSQL 17 (with `pg_trgm`, included in standard builds) and Node.js 22.12 or newer.
+
+```sh
+createdb -h 127.0.0.1 jobhunter
+createdb -h 127.0.0.1 jobhunter_test    # only for running the tests
+npm ci
+cp .env.example .env                    # optional settings
+npm run seed                            # load and verify the company list
+npm start                               # http://127.0.0.1:4870
 ```
-packages/core/            Domain: pure logic and zod contracts. No I/O, also used by the UI.
-apps/server/
-  src/main.ts             Composition root: wires everything together
-  src/modules/<name>/     Feature modules, layered: <name>.controller / .jobs / .service / .repository
-  src/platform/           Infrastructure: db + migrator, queue (pg-boss), HTTP server + guards, logger
-  migrations/             Plain-SQL, forward-only migrations (NNNN_name.sql)
-apps/web/                 React + Vite UI
-docs/                     Architecture, ADRs, research
-```
 
-Layering is enforced, not just a convention. For example, a controller that imports a repository fails `npm run check` (see [ADR 0008](docs/adr/0008-layered-architecture.md)).
-
-## Configuration
-
-Everything has a local default. Override with environment variables:
+Settings, all optional, either in `.env` or as environment variables:
 
 | Variable | Default |
 |---|---|
 | `DATABASE_URL` | `postgres://127.0.0.1:5432/jobhunter` |
-| `TEST_DATABASE_URL` | `postgres://127.0.0.1:5432/jobhunter_test` |
-| `JOBHUNTER_PORT` | `4870` (API, bound to 127.0.0.1 only) |
-| `JOBHUNTER_WEB_DEV_PORT` | `5173` |
-| `JOBHUNTER_WORKERS` | `on` (`off` runs the API without background workers) |
+| `JOBHUNTER_PORT` | `4870` (bound to 127.0.0.1 only) |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | empty: Adzuna off |
+| `JOBHUNTER_WORKERS` | `on` (`off` serves the UI without polling) |
 | `LOG_LEVEL` | `info` |
+| `TEST_DATABASE_URL` | `postgres://127.0.0.1:5432/jobhunter_test` |
 
-## Adding a database migration
+## Troubleshooting
 
-1. Add `apps/server/migrations/NNNN_short_name.sql`, using the next number.
-2. Update the matching types in `apps/server/src/platform/db/schema.ts`.
-3. Never edit a migration that has already been applied. The runner detects edits by checksum and refuses to start. Add a new migration instead.
+- **The page doesn't load:** run `./scripts/autostart-mac.sh status` and check `~/Library/Logs/jobhunter.log`. If port 4870 is taken, set `JOBHUNTER_PORT` in `.env`.
+- **"Cannot reach the database":** run `brew services start postgresql@17`.
+- **No jobs yet:** the first poll takes a few minutes after start-up. The Sources page shows progress.
+- **Updating to a new version:** run `git pull`, then `./scripts/autostart-mac.sh install` (or restart `npm start`). Database changes apply automatically on start.
+
+## For developers
+
+TypeScript throughout: a Fastify server, a React UI and Postgres, as a small modular monolith.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Server with auto-reload, plus the UI with hot reload on http://127.0.0.1:5173 |
+| `npm run check` | Everything CI would run: typecheck, lint, format, architecture rules and about 600 tests |
+| `npm test` | Unit and integration tests. The integration tests use the `jobhunter_test` database. |
+| `npm run seed` | Import or refresh the company list |
+| `npm run db:migrate` | Apply pending SQL migrations without starting the server |
+
+```
+packages/core/          Domain logic and contracts, pure TypeScript with no I/O: connectors, location,
+                        level and role rules, match scoring. Shared by the server and the UI.
+apps/server/            Composition root (src/main.ts), feature modules (controller / service / repository),
+                        platform code (database, polite HTTP client, queue), SQL migrations, seed list
+apps/web/               React + Vite UI
+docs/                   Architecture, decisions (ADRs), source research, plans
+```
+
+- **Where to start:** [architecture proposal](docs/architecture-proposal.md), [decisions](docs/adr/README.md), [plans and progress](docs/plans/).
+- **Layering is enforced:** for example, a controller importing a repository fails `npm run check` ([ADR 0008](docs/adr/0008-layered-architecture.md)).
+- **Migrations:** add `apps/server/migrations/NNNN_name.sql` with the next number, and update `apps/server/src/platform/db/schema.ts`. Never edit an applied migration; the runner checks them.
+- **Rules are tested on real data:** level, role and location rules are table-tested on real titles and descriptions. If you find a job tagged wrongly, add it to the relevant test and fix the rule.

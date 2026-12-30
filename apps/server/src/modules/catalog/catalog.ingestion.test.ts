@@ -283,18 +283,25 @@ describe("catalog ingestion (Greenhouse, end to end against Postgres)", () => {
     expect(await service.retag()).toBe(0); // nothing left to do
   });
 
-  it("deletes jobs posted over 60 days ago, with their payloads, and doesn't store them again", async () => {
+  it("deletes jobs posted over 60 days ago, with their payloads, except ones you applied to, and doesn't store them again", async () => {
     // The board's jobs were all posted on 2026-11-20. Sixty-one days later, they're too old.
     clock = new Date("2027-01-20T10:00:00.000Z");
     routes[BOARD_URL] = board({ ...SDE, title: "Software Engineer I (Backend)" }, REMOTE, US_ONLY);
-    expect((await service.expire()).deleted).toBe(3);
-    expect(await postings()).toEqual([]);
-    expect(await rawCount()).toBe(0);
+    // A job you applied to is your history: it's kept whatever its age.
+    const applied = (await postings()).find((p) => p.title === "Backend Engineer")!;
+    await schema.db
+      .insertInto("job_mark")
+      .values({ job_posting_id: applied.id, state: "applied", marked_at: clock })
+      .execute();
 
-    // The board still lists them. The next poll must not bring them back as new jobs.
+    expect((await service.expire()).deleted).toBe(2);
+    expect((await postings()).map((p) => p.title)).toEqual(["Backend Engineer"]);
+
+    // The board still lists them. The next poll must not bring the deleted ones back as new jobs.
     const summary = await service.runTarget(targetId);
-    expect(summary).toMatchObject({ status: "succeeded", recordsSeen: 3, tooOld: 3, jobsNew: 0, recordsChanged: 0 });
-    expect(await postings()).toEqual([]);
-    expect(await rawCount()).toBe(0);
+    expect(summary).toMatchObject({ status: "succeeded", recordsSeen: 3, tooOld: 2, jobsNew: 0, recordsChanged: 0 });
+    expect((await postings()).map((p) => p.title)).toEqual(["Backend Engineer"]);
+    // Only the applied job's payloads remain
+    expect(await rawCount()).toBeGreaterThan(0);
   });
 });

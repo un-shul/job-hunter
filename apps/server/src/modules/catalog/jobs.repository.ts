@@ -1,13 +1,15 @@
 import {
   LEVEL_FITS,
   LocationFitSchema,
+  JobStatusSchema,
   MATCH_POINTS,
   ROLE_FAMILIES,
+  type JobMark,
   targetPoints,
   type JobListQuery,
   type MatchTarget,
 } from "@jobhunter/core";
-import { sql } from "kysely";
+import { sql, type RawBuilder } from "kysely";
 import type { Db } from "../../platform/db/database";
 
 /** Read side of the catalog: browsing jobs, visits and source health. Writes live in catalog.repository. */
@@ -18,7 +20,11 @@ export interface SourceRef {
   attribution: { label: string; href: string } | null;
 }
 
-type Facet = "fit" | "level" | "role" | "age";
+type Facet = "fit" | "level" | "role" | "age" | "status";
+
+/** Your mark on the job (applied, hidden) or null. A primary-key lookup per row. */
+const MARK = sql<JobMark | null>`(SELECT m.state FROM job_mark m WHERE m.job_posting_id = p.id)`;
+const STATUS = sql<string>`coalesce(${MARK}, 'none')`;
 
 /** The date a job's age counts from. Mirrors core `postedOn` (ADR 0011). */
 const POSTED_ON = sql<Date>`least(coalesce(p.posted_at, p.first_seen_at), p.first_seen_at)`;
@@ -56,18 +62,18 @@ export function createJobsRepository(db: Db) {
     if (except !== "role") query = query.where("p.role_family", "in", q.role);
     if (q.q) query = query.where(sql<boolean>`p.search_tsv @@ websearch_to_tsquery('english', ${q.q})`);
     if (q.companyId) query = query.where("p.company_id", "=", q.companyId);
+    if (except !== "status") query = query.where(sql<boolean>`${STATUS} IN (${sql.join(q.status)})`);
     return query;
   }
 
-  /** Counts per value of one facet column, for every value in `keys` (zero when absent). */
+  /** Counts per value of one facet, for every value in `keys` (zero when absent). */
   async function countBy<K extends string>(
     q: JobListQuery,
     archiveBefore: Date,
     facet: Facet,
-    column: "location_fit" | "level_fit" | "role_family",
+    value: RawBuilder<unknown>,
     keys: readonly K[],
   ): Promise<Record<K, number>> {
-    const value = sql.ref(`p.${column}`);
     const rows = await filtered(q, archiveBefore, facet)
       .select([sql<string>`${value}`.as("value"), (eb) => eb.fn.countAll<string>().as("n")])
       .groupBy(value)
@@ -109,6 +115,7 @@ export function createJobsRepository(db: Db) {
           "p.posted_at",
           "p.apply_url",
           activeSources.as("sources"),
+          MARK.as("mark"),
         ])
         .$if(q.sort === "match", (qb) =>
           qb.orderBy(matchSql(now, { levels: q.levelTargets, roles: q.roleTargets }), "desc"),
@@ -123,14 +130,14 @@ export function createJobsRepository(db: Db) {
         .offset(q.offset)
         .execute();
 
-      const [total, fitCounts, levelCounts, roleCounts, ageCounts] = await Promise.all([
+      const [total, fitCounts, levelCounts, roleCounts, ageCounts, statusCounts] = await Promise.all([
         base
           .select((eb) => eb.fn.countAll<string>().as("n"))
           .executeTakeFirstOrThrow()
           .then((r) => Number(r.n)),
-        countBy(q, archiveBefore, "fit", "location_fit", LocationFitSchema.options),
-        countBy(q, archiveBefore, "level", "level_fit", LEVEL_FITS),
-        countBy(q, archiveBefore, "role", "role_family", ROLE_FAMILIES),
+        countBy(q, archiveBefore, "fit", sql.ref("p.location_fit"), LocationFitSchema.options),
+        countBy(q, archiveBefore, "level", sql.ref("p.level_fit"), LEVEL_FITS),
+        countBy(q, archiveBefore, "role", sql.ref("p.role_family"), ROLE_FAMILIES),
         filtered(q, archiveBefore, "age")
           .select([
             sql<string>`count(*) FILTER (WHERE ${POSTED_ON} >= ${archiveBefore})`.as("current"),
@@ -138,15 +145,16 @@ export function createJobsRepository(db: Db) {
           ])
           .executeTakeFirstOrThrow()
           .then((r) => ({ current: Number(r.current), archived: Number(r.archived) })),
+        countBy(q, archiveBefore, "status", STATUS, JobStatusSchema.options),
       ]);
-      return { rows, total, fitCounts, levelCounts, roleCounts, ageCounts };
+      return { rows, total, fitCounts, levelCounts, roleCounts, ageCounts, statusCounts };
     },
 
     async getJob(id: number) {
       const posting = await db
         .selectFrom("job_posting as p")
         .selectAll("p")
-        .select(activeSources.as("sources"))
+        .select([activeSources.as("sources"), MARK.as("mark")])
         .where("p.id", "=", id)
         .executeTakeFirst();
       if (!posting) return null;
@@ -167,6 +175,22 @@ export function createJobsRepository(db: Db) {
         .orderBy("s.first_seen_at")
         .execute();
       return { posting, listings };
+    },
+
+    /** Marks a job applied or hidden, or clears its mark. False when there's no such job. */
+    async setMark(id: number, mark: JobMark | null, at: Date): Promise<boolean> {
+      const exists = await db.selectFrom("job_posting").select("id").where("id", "=", id).executeTakeFirst();
+      if (!exists) return false;
+      if (mark === null) {
+        await db.deleteFrom("job_mark").where("job_posting_id", "=", id).execute();
+      } else {
+        await db
+          .insertInto("job_mark")
+          .values({ job_posting_id: id, state: mark, marked_at: at })
+          .onConflict((oc) => oc.column("job_posting_id").doUpdateSet({ state: mark, marked_at: at }))
+          .execute();
+      }
+      return true;
     },
 
     async getUiState(key: string): Promise<Record<string, unknown> | null> {

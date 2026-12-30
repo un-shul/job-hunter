@@ -484,8 +484,10 @@ export function createCatalogRepository(db: Db) {
      * lists it, deleting it would bring it straight back as "new". Returns the number of postings deleted.
      */
     async deleteOldPostings(before: Date): Promise<number> {
+      // A job you applied to is your history: it's never deleted for age.
       const old = sql<boolean>`least(coalesce(p.posted_at, p.first_seen_at), p.first_seen_at) < ${before}
-        AND (p.posted_at IS NOT NULL OR p.status = 'closed')`;
+        AND (p.posted_at IS NOT NULL OR p.status = 'closed')
+        AND NOT EXISTS (SELECT 1 FROM job_mark m WHERE m.job_posting_id = p.id AND m.state = 'applied')`;
       // Listings first: they reference the raw payloads, and they tell us which payloads to delete.
       const listings = await sql<{ source_target_id: number; external_id: string }>`
         DELETE FROM job_posting_source s USING job_posting p

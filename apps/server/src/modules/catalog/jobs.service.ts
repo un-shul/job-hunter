@@ -12,6 +12,7 @@ import {
   type JobDetail,
   type JobListQuery,
   type JobListResponse,
+  type JobMark,
   type JobSummary,
   type MatchTarget,
   type SourcesResponse,
@@ -54,6 +55,7 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
       posted_at: Date | null;
       apply_url: string;
       sources: SourceRef[];
+      mark: JobMark | null;
     },
     target: MatchTarget = DEFAULT_TARGET,
   ): JobSummary {
@@ -88,6 +90,7 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
       ),
       applyUrl: row.apply_url,
       sources: row.sources,
+      mark: row.mark,
     };
   }
 
@@ -113,6 +116,11 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
       const { rows, ...counts } = await repository.listJobs(query, ageCutoffs(at).archiveBefore, at);
       const target = { levels: query.levelTargets, roles: query.roleTargets };
       return { jobs: rows.map((row) => summary(row, target)), ...counts };
+    },
+
+    /** Applied or hidden, or null to clear. Null result: no such job. */
+    async setMark(id: number, mark: JobMark | null): Promise<{ id: number; mark: JobMark | null } | null> {
+      return (await repository.setMark(id, mark, now())) ? { id, mark } : null;
     },
 
     async getJob(id: number): Promise<JobDetail | null> {

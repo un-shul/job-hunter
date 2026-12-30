@@ -23,6 +23,13 @@ export const DEFAULT_LEVELS = ["fits", "stretch", "unstated"] as const;
 export const DEFAULT_ROLES = TARGET_ROLE_FAMILIES;
 export const DEFAULT_AGES = ["current"] as const;
 
+/** Your mark on a job. Unmarked jobs are "to review". */
+export const JobMarkSchema = z.enum(["applied", "hidden"]);
+export type JobMark = z.infer<typeof JobMarkSchema>;
+/** The Status filter: "none" is to review (unmarked). Applied and hidden jobs are one click away. */
+export const JobStatusSchema = z.enum(["none", "applied", "hidden"]);
+export const DEFAULT_STATUSES = ["none"] as const;
+
 /** "india,unknown" -> ["india", "unknown"], as query strings carry it. */
 const splitCsv = (s: string) =>
   s
@@ -33,12 +40,14 @@ const FitListSchema = z.string().transform(splitCsv).pipe(z.array(LocationFitSch
 const LevelListSchema = z.string().transform(splitCsv).pipe(z.array(LevelFitSchema).min(1));
 const RoleListSchema = z.string().transform(splitCsv).pipe(z.array(RoleFamilySchema).min(1));
 const AgeListSchema = z.string().transform(splitCsv).pipe(z.array(AgeSchema).min(1));
+const StatusListSchema = z.string().transform(splitCsv).pipe(z.array(JobStatusSchema).min(1));
 
 export const JobListQuerySchema = z.object({
   fit: FitListSchema.default([...DEFAULT_FITS]),
   level: LevelListSchema.default([...DEFAULT_LEVELS]),
   role: RoleListSchema.default([...DEFAULT_ROLES]),
   age: AgeListSchema.default([...DEFAULT_AGES]),
+  status: StatusListSchema.default([...DEFAULT_STATUSES]),
   sort: JobSortSchema.default("match"),
   /** What you're looking for: it sets the "Best match" points (core/catalog/match.ts). */
   levelTargets: z
@@ -81,6 +90,8 @@ export const JobSummarySchema = z.object({
   postedAt: z.iso.datetime().nullable(),
   /** Posted 30–60 days ago (ADR 0011). */
   archived: z.boolean(),
+  /** Applied or hidden by you; null when not marked. */
+  mark: JobMarkSchema.nullable(),
   /** "Best match" score, 0–100, with the parts it adds up from. */
   match: z.object({
     score: z.number().int(),
@@ -103,6 +114,7 @@ export const JobListResponseSchema = z.object({
   levelCounts: z.record(LevelFitSchema, z.number().int()),
   roleCounts: z.record(RoleFamilySchema, z.number().int()),
   ageCounts: z.record(AgeSchema, z.number().int()),
+  statusCounts: z.record(JobStatusSchema, z.number().int()),
 });
 export type JobListResponse = z.infer<typeof JobListResponseSchema>;
 
@@ -126,6 +138,10 @@ export const JobDetailSchema = JobSummarySchema.extend({
   ),
 });
 export type JobDetail = z.infer<typeof JobDetailSchema>;
+
+/** POST /api/jobs/:id/mark. null clears the mark. */
+export const MarkRequestSchema = z.object({ mark: JobMarkSchema.nullable() });
+export const MarkResponseSchema = z.object({ id: z.number().int(), mark: JobMarkSchema.nullable() });
 
 export const VisitResponseSchema = z.object({
   /** Start of "New since your last visit". Null on the very first visit. */

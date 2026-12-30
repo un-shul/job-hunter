@@ -2,8 +2,10 @@ import {
   AGES,
   DEFAULT_AGES,
   DEFAULT_FITS,
+  DEFAULT_STATUSES,
   DEFAULT_TARGET,
   JobListResponseSchema,
+  JobStatusSchema,
   LEVEL_FITS,
   LEVEL_TARGETS,
   LocationFitSchema,
@@ -13,6 +15,7 @@ import {
   VisitResponseSchema,
   type JobListQuery,
   type JobSummary,
+  type JobMark,
   type LevelTarget,
   type MatchTarget,
   type RoleTarget,
@@ -20,9 +23,10 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "../../api/client";
-import { AGE_LABELS, FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, SHORT_LABELS, timeAgo } from "../../format";
+import { AGE_LABELS, FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, SHORT_LABELS, STATUS_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
 import { LevelBadge } from "./FitBadge";
+import { MarkButtons, useMarkJob } from "./MarkButtons";
 
 const PAGE = 50;
 
@@ -122,6 +126,10 @@ export function JobsPage() {
     roles.set(filters.roles);
   };
   const ages = useChoices<(typeof AGES)[number]>(DEFAULT_AGES);
+  const statuses = useChoices<(typeof JobStatusSchema.options)[number]>(DEFAULT_STATUSES);
+  // The last job you marked, so it can be undone after it leaves the list.
+  const [lastMarked, setLastMarked] = useState<{ id: number; title: string; mark: JobMark } | null>(null);
+  const markJob = useMarkJob();
   const [sort, setSort] = useState<JobListQuery["sort"]>("match");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -138,6 +146,7 @@ export function JobsPage() {
     level: [...levels.chosen].join(","),
     role: [...roles.chosen].join(","),
     age: [...ages.chosen].join(","),
+    status: [...statuses.chosen].join(","),
     sort,
     levelTargets: target.levels.join(","),
     roleTargets: target.roles.join(","),
@@ -152,8 +161,14 @@ export function JobsPage() {
     placeholderData: keepPreviousData,
   });
   const since = visit.data?.since ?? null;
-  const filtersChanged = !(fits.isDefault && levels.isDefault && roles.isDefault && ages.isDefault);
-  const resetFilters = () => [fits, levels, roles, ages].forEach((f) => f.reset());
+  const filtersChanged = !(
+    fits.isDefault &&
+    levels.isDefault &&
+    roles.isDefault &&
+    ages.isDefault &&
+    statuses.isDefault
+  );
+  const resetFilters = () => [fits, levels, roles, ages, statuses].forEach((f) => f.reset());
 
   return (
     <section>
@@ -222,6 +237,13 @@ export function JobsPage() {
           dividerAfter={forTarget.roles.length}
         />
         <FilterMenu label="Posted" values={AGES} labels={AGE_LABELS} state={ages} counts={jobs.data?.ageCounts} />
+        <FilterMenu
+          label="Status"
+          values={JobStatusSchema.options}
+          labels={STATUS_LABELS}
+          state={statuses}
+          counts={jobs.data?.statusCounts}
+        />
         {filtersChanged && (
           <button className="link" onClick={resetFilters}>
             Reset filters
@@ -238,6 +260,22 @@ export function JobsPage() {
             .join(" or ")} (hover a score to see why)`}
       </p>
 
+      {lastMarked && (
+        <p className="notice">
+          {lastMarked.mark === "applied" ? "Marked as applied" : "Hidden"}: {lastMarked.title}.{" "}
+          <button
+            className="link"
+            onClick={() => {
+              markJob.mutate({ id: lastMarked.id, mark: null });
+              setLastMarked(null);
+            }}
+          >
+            Undo
+          </button>
+          <span className="muted"> · find it under Status</span>
+        </p>
+      )}
+
       {(visit.isError || jobs.isError) && (
         <p className="status-bad">Couldn't load jobs: {(visit.error ?? jobs.error)?.message}</p>
       )}
@@ -246,7 +284,12 @@ export function JobsPage() {
 
       <ul className="job-list">
         {jobs.data?.jobs.map((job) => (
-          <JobRow key={job.id} job={job} isNew={since !== null && job.firstSeenAt > since} />
+          <JobRow
+            key={job.id}
+            job={job}
+            isNew={since !== null && job.firstSeenAt > since}
+            onMarked={(mark) => setLastMarked(mark ? { id: job.id, title: job.title, mark } : null)}
+          />
         ))}
       </ul>
 
@@ -312,7 +355,8 @@ function useCloseFilterMenusOnOutsideClick() {
   }, []);
 }
 
-function JobRow({ job, isNew }: { job: JobSummary; isNew: boolean }) {
+function JobRow(props: { job: JobSummary; isNew: boolean; onMarked: (mark: JobMark | null) => void }) {
+  const { job, isNew, onMarked } = props;
   const via = job.sources.find((s) => s.attribution)?.attribution;
   const when = job.postedAt ? `posted ${timeAgo(job.postedAt)}` : `seen ${timeAgo(job.firstSeenAt)}`;
   const why = job.match.parts.map((p) => `${p.label} +${p.points}`).join(", ");
@@ -346,6 +390,7 @@ function JobRow({ job, isNew }: { job: JobSummary; isNew: boolean }) {
           <LevelBadge level={job.levelFit} reason={job.levelReason} />
           <span className="muted small">{ROLE_LABELS[job.roleFamily]}</span>
         </span>
+        <MarkButtons job={job} onMarked={onMarked} />
       </div>
     </li>
   );

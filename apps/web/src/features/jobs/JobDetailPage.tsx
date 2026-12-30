@@ -4,6 +4,7 @@ import { getJson } from "../../api/client";
 import { ROLE_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
 import { FitBadge, LevelBadge } from "./FitBadge";
+import { MarkButtons } from "./MarkButtons";
 
 export function JobDetailPage({ id }: { id: number }) {
   const job = useQuery({
@@ -73,7 +74,8 @@ export function JobDetailPage({ id }: { id: number }) {
         {/* Some sources' terms require applying through their link (applyUrl already is that link). */}
         <a className="apply" href={j.applyUrl} target="_blank" rel="noopener noreferrer">
           Open the application page ↗
-        </a>
+        </a>{" "}
+        <MarkButtons job={j} />
         {attribution && (
           <span className="muted small">
             {" "}

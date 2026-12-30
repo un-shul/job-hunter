@@ -2,6 +2,8 @@ import {
   JobDetailSchema,
   JobListQuerySchema,
   JobListResponseSchema,
+  MarkRequestSchema,
+  MarkResponseSchema,
   SourcesResponseSchema,
   VisitResponseSchema,
 } from "@jobhunter/core";
@@ -24,6 +26,17 @@ export function registerJobsController(app: HttpServer, service: JobsService): v
     const job = await service.getJob(params.data.id);
     if (!job) return reply.code(404).send({ error: "No such job" });
     return JobDetailSchema.parse(job);
+  });
+
+  // Your mark on a job: { "mark": "applied" | "hidden" | null }. The security guard requires JSON and a same-origin Origin.
+  app.post("/api/jobs/:id/mark", async (request, reply) => {
+    const params = IdParams.safeParse(request.params);
+    const body = MarkRequestSchema.safeParse(request.body);
+    if (!params.success || !body.success)
+      return reply.code(400).send({ error: "Expected { mark: applied | hidden | null }" });
+    const result = await service.setMark(params.data.id, body.data.mark);
+    if (!result) return reply.code(404).send({ error: "No such job" });
+    return MarkResponseSchema.parse(result);
   });
 
   // POST because it changes state (the visit window). The security guard requires JSON and a same-origin Origin.

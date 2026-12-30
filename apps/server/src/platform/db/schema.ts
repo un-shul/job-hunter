@@ -17,6 +17,14 @@ export interface Database {
   job_posting: JobPostingTable;
   job_posting_source: JobPostingSourceTable;
   ui_state: UiStateTable;
+  job_mark: JobMarkTable;
+}
+
+/** Your marks on jobs (migration 0008). */
+export interface JobMarkTable {
+  job_posting_id: number;
+  state: "applied" | "hidden";
+  marked_at: Date;
 }
 
 export interface UiStateTable {
