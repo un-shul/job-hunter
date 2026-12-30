@@ -27,8 +27,8 @@ export const FIT_LABELS = {
 } as const;
 
 export const LEVEL_LABELS = {
-  fits: "Fits SDE-1",
-  stretch: "Stretch (SDE-2)",
+  fits: "SDE-1 level",
+  stretch: "SDE-2 level",
   unstated: "Level not stated",
   senior: "Senior+",
   intern: "Internships",

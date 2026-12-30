@@ -202,7 +202,7 @@ describe("jobs API (read side, against Postgres)", () => {
     const scores = r.jobs.map((j) => j.match.score);
     expect(scores).toEqual([97, 88, 83, 73]);
     expect(r.jobs[0]?.match.parts.map((p) => p.label)).toEqual([
-      "Fits SDE-1",
+      "SDE-1 level",
       "Software engineer",
       "In India",
       "Company you track",
@@ -262,6 +262,11 @@ describe("jobs API (read side, against Postgres)", () => {
     expect(titles(await list("?role=qa&age=current,archived"))).toHaveLength(3);
   });
 
+  it("ranks for what you're looking for: QA roles first when you look for QA", async () => {
+    expect(titles(await list("?role=qa,general"))[0]).toBe("Software Engineer I");
+    expect(titles(await list("?role=qa,general&roleTarget=qa"))[0]).toBe("QA Engineer, No Posting Date");
+  });
+
   it("explains each job's level", async () => {
     const sde1 = (await list()).jobs.find((j) => j.title === "SDE-1 (Remote)");
     expect(sde1).toMatchObject({ levelFit: "fits", levelReason: 'Title says "SDE-1"', roleFamily: "general" });
@@ -303,7 +308,16 @@ describe("jobs API (read side, against Postgres)", () => {
   });
 
   it("rejects a malformed query instead of guessing", async () => {
-    for (const qs of ["fit=everywhere", "level=expert", "role=", "role=software,chef", "age=ancient", "sort=random"]) {
+    for (const qs of [
+      "fit=everywhere",
+      "level=expert",
+      "role=",
+      "role=software,chef",
+      "age=ancient",
+      "sort=random",
+      "levelTarget=junior",
+      "roleTarget=chef",
+    ]) {
       const res = await app.inject({ method: "GET", url: `/api/jobs?${qs}`, headers: { host: HOST } });
       expect(res.statusCode, qs).toBe(400);
     }

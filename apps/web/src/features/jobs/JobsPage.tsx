@@ -2,16 +2,18 @@ import {
   AGES,
   DEFAULT_AGES,
   DEFAULT_FITS,
-  DEFAULT_LEVELS,
-  DEFAULT_ROLES,
+  DEFAULT_TARGET,
   JobListResponseSchema,
   LEVEL_FITS,
+  LEVEL_TARGETS,
   LocationFitSchema,
   ROLE_FAMILIES,
-  TARGET_ROLE_FAMILIES,
+  ROLE_TARGETS,
+  targetFilters,
   VisitResponseSchema,
   type JobListQuery,
   type JobSummary,
+  type MatchTarget,
 } from "@jobhunter/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -22,9 +24,33 @@ import { LevelBadge } from "./FitBadge";
 
 const PAGE = 50;
 
-/** A set of chosen filter values that can never become empty: unticking the last one is ignored. */
-function useChoices<K extends string>(initial: readonly K[]) {
-  const [chosen, setChosen] = useState<Set<K>>(() => new Set(initial));
+/** What you're looking for, remembered in this browser. Anything unreadable falls back to the default. */
+const TARGET_KEY = "jobhunter.lookingFor";
+function loadTarget(): MatchTarget {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TARGET_KEY) ?? "null") as Partial<MatchTarget> | null;
+    if (saved?.level && saved.level in LEVEL_TARGETS && saved.role && saved.role in ROLE_TARGETS) {
+      return { level: saved.level, role: saved.role };
+    }
+  } catch {
+    // storage blocked or corrupt: use the default
+  }
+  return DEFAULT_TARGET;
+}
+function saveTarget(target: MatchTarget): void {
+  try {
+    localStorage.setItem(TARGET_KEY, JSON.stringify(target));
+  } catch {
+    // storage blocked: the choice lasts for this page only
+  }
+}
+
+/**
+ * A set of chosen filter values that can never become empty: unticking the last one is ignored.
+ * `defaults` can change (they follow what you're looking for); "reset" returns to the current ones.
+ */
+function useChoices<K extends string>(defaults: readonly K[]) {
+  const [chosen, setChosen] = useState<Set<K>>(() => new Set(defaults));
   const toggle = (value: K) =>
     setChosen((prev) => {
       const next = new Set(prev);
@@ -32,9 +58,10 @@ function useChoices<K extends string>(initial: readonly K[]) {
       else next.add(value);
       return next.size ? next : prev;
     });
-  const reset = () => setChosen(new Set(initial));
-  const isDefault = chosen.size === initial.length && initial.every((v) => chosen.has(v));
-  return { chosen, toggle, reset, isDefault };
+  const set = (values: readonly K[]) => setChosen(new Set(values));
+  const reset = () => set(defaults);
+  const isDefault = chosen.size === defaults.length && defaults.every((v) => chosen.has(v));
+  return { chosen, toggle, set, reset, isDefault };
 }
 
 export function JobsPage() {
@@ -45,9 +72,18 @@ export function JobsPage() {
     staleTime: Infinity,
   });
 
+  const [target, setTarget] = useState<MatchTarget>(loadTarget);
+  const forTarget = targetFilters(target);
   const fits = useChoices<JobSummary["locationFit"]>(DEFAULT_FITS);
-  const levels = useChoices<JobSummary["levelFit"]>(DEFAULT_LEVELS);
-  const roles = useChoices<JobSummary["roleFamily"]>(DEFAULT_ROLES);
+  const levels = useChoices<JobSummary["levelFit"]>(forTarget.levels);
+  const roles = useChoices<JobSummary["roleFamily"]>(forTarget.roles);
+  const lookFor = (next: MatchTarget) => {
+    setTarget(next);
+    saveTarget(next);
+    const filters = targetFilters(next);
+    levels.set(filters.levels);
+    roles.set(filters.roles);
+  };
   const ages = useChoices<(typeof AGES)[number]>(DEFAULT_AGES);
   const [sort, setSort] = useState<JobListQuery["sort"]>("match");
   const [search, setSearch] = useState("");
@@ -66,6 +102,8 @@ export function JobsPage() {
     role: [...roles.chosen].join(","),
     age: [...ages.chosen].join(","),
     sort,
+    levelTarget: target.level,
+    roleTarget: target.role,
     limit: String(limit),
   });
   if (q) params.set("q", q);
@@ -82,6 +120,37 @@ export function JobsPage() {
 
   return (
     <section>
+      <div className="looking-for">
+        <span className="looking-label">Looking for</span>
+        <select
+          aria-label="Level you're looking for"
+          value={target.level}
+          onChange={(e) => lookFor({ ...target, level: e.target.value as MatchTarget["level"] })}
+        >
+          {Object.entries(LEVEL_TARGETS).map(([key, t]) => (
+            <option key={key} value={key}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Kind of role you're looking for"
+          value={target.role}
+          onChange={(e) => lookFor({ ...target, role: e.target.value as MatchTarget["role"] })}
+        >
+          {Object.entries(ROLE_TARGETS).map(([key, t]) => (
+            <option key={key} value={key}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        {(target.level !== DEFAULT_TARGET.level || target.role !== DEFAULT_TARGET.role) && (
+          <button className="link" onClick={() => lookFor(DEFAULT_TARGET)}>
+            Back to SDE-1, any software role
+          </button>
+        )}
+      </div>
+
       <div className="toolbar">
         <input
           className="search"
@@ -117,11 +186,11 @@ export function JobsPage() {
         />
         <FilterMenu
           label="Role"
-          values={ROLE_FAMILIES}
+          values={[...forTarget.roles, ...ROLE_FAMILIES.filter((f) => !forTarget.roles.includes(f))]}
           labels={ROLE_LABELS}
           state={roles}
           counts={jobs.data?.roleCounts}
-          dividerAfter={TARGET_ROLE_FAMILIES.length}
+          dividerAfter={forTarget.roles.length}
         />
         <FilterMenu label="Posted" values={AGES} labels={AGE_LABELS} state={ages} counts={jobs.data?.ageCounts} />
         {filtersChanged && (
@@ -133,7 +202,9 @@ export function JobsPage() {
 
       <p className="result-line muted small">
         {jobs.data ? `${jobs.data.total} jobs` : " "}
-        {jobs.data && sort === "match" && " · best match first (hover a score to see why)"}
+        {jobs.data &&
+          sort === "match" &&
+          ` · best match for ${LEVEL_TARGETS[target.level].label}, ${ROLE_TARGETS[target.role].label.toLowerCase()} (hover a score to see why)`}
       </p>
 
       {(visit.isError || jobs.isError) && (

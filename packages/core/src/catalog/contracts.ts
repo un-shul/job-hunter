@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AGES } from "./freshness";
 import { CompensationSchema, NormalizedLocationSchema, RemoteEligibilitySchema } from "./job";
 import { LEVEL_FITS } from "./level";
+import { LEVEL_TARGETS, ROLE_TARGETS, type LevelTarget, type RoleTarget } from "./match";
 import { ROLE_FAMILIES, TARGET_ROLE_FAMILIES } from "./roles";
 
 /** API contracts for jobs, visits and sources. Shared by the server (validation) and the UI. */
@@ -39,6 +40,9 @@ export const JobListQuerySchema = z.object({
   role: RoleListSchema.default([...DEFAULT_ROLES]),
   age: AgeListSchema.default([...DEFAULT_AGES]),
   sort: JobSortSchema.default("match"),
+  /** What you're looking for: it sets the "Best match" points (core/catalog/match.ts). */
+  levelTarget: z.enum(Object.keys(LEVEL_TARGETS) as [LevelTarget, ...LevelTarget[]]).default("sde1"),
+  roleTarget: z.enum(Object.keys(ROLE_TARGETS) as [RoleTarget, ...RoleTarget[]]).default("software"),
   q: z.string().trim().max(200).optional(),
   companyId: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

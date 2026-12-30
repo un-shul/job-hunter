@@ -2,6 +2,7 @@ import {
   ageCutoffs,
   AtsProviderSchema,
   blindSpotReason,
+  DEFAULT_TARGET,
   describeLocations,
   isArchived,
   matchScore,
@@ -12,6 +13,7 @@ import {
   type JobListQuery,
   type JobListResponse,
   type JobSummary,
+  type MatchTarget,
   type SourcesResponse,
 } from "@jobhunter/core";
 import { z } from "zod";
@@ -35,23 +37,26 @@ const EligibilityJson = RemoteEligibilitySchema.nullable();
 export function createJobsService({ repository, now }: JobsServiceDeps) {
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-  function summary(row: {
-    id: number;
-    title: string;
-    company_name: string;
-    company_id: number | null;
-    locations: unknown;
-    workplace_type: JobSummary["workplaceType"];
-    remote_eligibility: unknown;
-    location_fit: JobSummary["locationFit"];
-    level_fit: JobSummary["levelFit"];
-    level_reason: string;
-    role_family: JobSummary["roleFamily"];
-    first_seen_at: Date;
-    posted_at: Date | null;
-    apply_url: string;
-    sources: SourceRef[];
-  }): JobSummary {
+  function summary(
+    row: {
+      id: number;
+      title: string;
+      company_name: string;
+      company_id: number | null;
+      locations: unknown;
+      workplace_type: JobSummary["workplaceType"];
+      remote_eligibility: unknown;
+      location_fit: JobSummary["locationFit"];
+      level_fit: JobSummary["levelFit"];
+      level_reason: string;
+      role_family: JobSummary["roleFamily"];
+      first_seen_at: Date;
+      posted_at: Date | null;
+      apply_url: string;
+      sources: SourceRef[];
+    },
+    target: MatchTarget = DEFAULT_TARGET,
+  ): JobSummary {
     return {
       id: row.id,
       title: row.title,
@@ -79,6 +84,7 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
           postedOn: postedOn(row.posted_at, row.first_seen_at),
         },
         now(),
+        target,
       ),
       applyUrl: row.apply_url,
       sources: row.sources,
@@ -105,7 +111,8 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
     async listJobs(query: JobListQuery): Promise<JobListResponse> {
       const at = now();
       const { rows, ...counts } = await repository.listJobs(query, ageCutoffs(at).archiveBefore, at);
-      return { jobs: rows.map(summary), ...counts };
+      const target = { level: query.levelTarget, role: query.roleTarget };
+      return { jobs: rows.map((row) => summary(row, target)), ...counts };
     },
 
     async getJob(id: number): Promise<JobDetail | null> {

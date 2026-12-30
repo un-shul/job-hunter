@@ -133,6 +133,20 @@ h2 {
   color: var(--muted);
 }
 
+/* What you're looking for */
+
+.looking-for {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.looking-label {
+  font-weight: 600;
+}
+
 /* Toolbar and filters */
 
 .toolbar {
@@ -441,6 +455,7 @@ input:not([type]) {
   white-space: nowrap;
 }
 
+.looking-for select,
 .sort select {
   padding: 6px 8px;
   border: 1px solid var(--border);

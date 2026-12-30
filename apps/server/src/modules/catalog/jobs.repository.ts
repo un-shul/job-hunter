@@ -1,4 +1,12 @@
-import { LEVEL_FITS, LocationFitSchema, MATCH_POINTS, ROLE_FAMILIES, type JobListQuery } from "@jobhunter/core";
+import {
+  LEVEL_FITS,
+  LocationFitSchema,
+  MATCH_POINTS,
+  ROLE_FAMILIES,
+  targetPoints,
+  type JobListQuery,
+  type MatchTarget,
+} from "@jobhunter/core";
 import { sql } from "kysely";
 import type { Db } from "../../platform/db/database";
 
@@ -23,11 +31,12 @@ const pointsFor = (column: string, points: Readonly<Record<string, number>>) =>
   )} ELSE 0 END`;
 
 /** The "Best match" score in SQL, from the same points as core `matchScore` (jobs.test checks they agree). */
-function matchSql(now: Date) {
+function matchSql(now: Date, target: MatchTarget) {
+  const points = targetPoints(target);
   const fresh = MATCH_POINTS.freshness.map(
     ([days, n]) => sql`WHEN ${POSTED_ON} >= ${new Date(now.getTime() - days * DAY_MS)} THEN ${n}::int`,
   );
-  return sql<number>`(${pointsFor("p.level_fit", MATCH_POINTS.level)} + ${pointsFor("p.role_family", MATCH_POINTS.role)}
+  return sql<number>`(${pointsFor("p.level_fit", points.level)} + ${pointsFor("p.role_family", points.role)}
     + ${pointsFor("p.location_fit", MATCH_POINTS.location)}
     + CASE WHEN p.company_id IS NOT NULL THEN ${MATCH_POINTS.knownCompany}::int ELSE 0 END
     + CASE ${sql.join(fresh, sql` `)} ELSE 0 END)`;
@@ -101,7 +110,9 @@ export function createJobsRepository(db: Db) {
           "p.apply_url",
           activeSources.as("sources"),
         ])
-        .$if(q.sort === "match", (qb) => qb.orderBy(matchSql(now), "desc"))
+        .$if(q.sort === "match", (qb) =>
+          qb.orderBy(matchSql(now, { level: q.levelTarget, role: q.roleTarget }), "desc"),
+        )
         .$if(q.sort === "match" && !!q.q, (qb) =>
           qb.orderBy(sql`ts_rank(p.search_tsv, websearch_to_tsquery('english', ${q.q}))`, "desc"),
         )
