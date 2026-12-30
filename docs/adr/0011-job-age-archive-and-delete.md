@@ -24,3 +24,8 @@ The first import stamped about 9,800 jobs "first seen 13 hours ago", though the 
 - **Some deleted jobs are still hiring.** Big companies keep evergreen openings posted for months, and this rule removes them. The product owner accepted that.
 - **Reversible by design.** Nothing is lost that the sources don't still have. If the 60 days is raised, the next poll re-imports whatever the boards still list. Re-imported jobs are first seen at that point, so they're archived by their posted date and don't flood *New*.
 - **Space:** Postgres reuses the freed space; the files don't shrink. That's fine at a few hundred MB.
+
+## Addendum (2026-12-30): default sort and the "New" view
+
+- **The default sort is now *Best match*.** That's a 0–100 score: level 30, role 25, location 20, a company you track 10, freshness 15. It's defined in `core/src/catalog/match.ts`, and each job shows the parts of its score. *Newest posted* and *Newest to us* stay one click away.
+- **The *New since your last visit* view is gone, by the product owner's decision.** It hid any job you'd once been shown, so a good job missed on one visit stayed hidden. Jobs first seen since your previous visit now get a **New** badge instead, and nothing is hidden.

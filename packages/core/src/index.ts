@@ -5,6 +5,7 @@ export * from "./catalog/identity";
 export * from "./catalog/job";
 export * from "./catalog/level";
 export * from "./catalog/location";
+export * from "./catalog/match";
 export * from "./catalog/roles";
 export * from "./catalog/schedule";
 export * from "./catalog/tags";

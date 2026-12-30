@@ -55,3 +55,18 @@ export const AGE_LABELS = {
   current: "Posted within 30 days",
   archived: "Archived (30–60 days)",
 } as const;
+
+/** Short names for filter summaries ("India, Remote-India, Unclear"). Roles summarize by count instead. */
+export const SHORT_LABELS: Record<string, string> = {
+  india: "India",
+  remote_india: "Remote-India",
+  unknown: "Unclear",
+  mismatch: "Elsewhere",
+  fits: "SDE-1",
+  stretch: "SDE-2",
+  unstated: "Not stated",
+  senior: "Senior+",
+  intern: "Intern",
+  current: "Last 30 days",
+  archived: "30–60 days",
+};

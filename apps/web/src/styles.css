@@ -142,27 +142,6 @@ h2 {
   align-items: center;
 }
 
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.segmented button {
-  border: 0;
-  background: var(--surface);
-  color: var(--text);
-  padding: 8px 12px;
-  cursor: pointer;
-  font: inherit;
-}
-
-.segmented button.on {
-  background: var(--accent);
-  color: #fff;
-}
-
 .search,
 input[type="url"],
 input:not([type]) {
@@ -176,38 +155,108 @@ input:not([type]) {
   font: inherit;
 }
 
-.filters {
+/* Filters: one compact dropdown each (a native <details> with a menu) */
+
+.filterbar {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0;
+  align-items: center;
+  margin: 12px 0 4px;
 }
 
-.chip {
+.filter {
+  position: relative;
+}
+
+.filter summary {
+  list-style: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--surface);
   cursor: pointer;
   font-size: 0.9rem;
   user-select: none;
 }
 
-.chip input {
-  margin: 0;
+.filter summary::-webkit-details-marker {
+  display: none;
 }
 
-.chip.on {
+.filter summary::after {
+  content: "▾";
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+.filter[open] summary {
   border-color: var(--accent);
-  background: var(--accent-soft);
 }
 
-.chip .count {
+.filter-name {
+  color: var(--muted);
+}
+
+.filter-value {
+  font-weight: 600;
+}
+
+.menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 260px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.menu-item:hover {
+  background: var(--neutral-soft);
+}
+
+.menu-item.divider {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  padding-top: 10px;
+}
+
+.menu-item .count {
+  margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 6px 4px;
+}
+
+.result-line {
+  margin: 8px 2px;
 }
 
 /* Job list */
@@ -224,8 +273,9 @@ input:not([type]) {
 .job {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
-  padding: 12px 16px;
+  padding: 14px 18px;
   border-top: 1px solid var(--border);
 }
 
@@ -233,10 +283,14 @@ input:not([type]) {
   border-top: 0;
 }
 
+.job:hover {
+  background: var(--neutral-soft);
+}
+
 .job-main {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   color: inherit;
   text-decoration: none;
   min-width: 0;
@@ -248,20 +302,58 @@ input:not([type]) {
 
 .job-title {
   font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.3;
 }
 
 .job-meta {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-meta strong {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .job-side {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.job-tags {
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  flex-shrink: 0;
-  text-align: right;
+  min-width: 140px;
+}
+
+/* The match score: a small, quiet number. Hover for the parts it adds up from. */
+.score {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+.badge.new {
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-left: 8px;
+  vertical-align: 2px;
 }
 
 .more {
@@ -331,36 +423,13 @@ input:not([type]) {
   color: var(--warn);
 }
 
-/* level-unstated, level-intern and role-target use the neutral badge colours */
+/* level-unstated and level-intern use the neutral badge colours */
 
-/* A non-target role, shown because you asked for it: outlined, so it stands out from your targets. */
-.role-other {
-  background: transparent;
-  border: 1px dashed var(--border);
-}
-
-.filter-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.filter-label {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  min-width: 4.5rem;
-}
-
-.reason {
-  font-style: italic;
-}
-
-.archived {
+.badge.archived {
   background: var(--neutral-soft);
   color: var(--muted);
-  margin-left: 0;
+  margin-left: 8px;
+  vertical-align: 2px;
 }
 
 .sort {

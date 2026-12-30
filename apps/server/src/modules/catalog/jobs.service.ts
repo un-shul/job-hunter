@@ -4,7 +4,9 @@ import {
   blindSpotReason,
   describeLocations,
   isArchived,
+  matchScore,
   NormalizedLocationSchema,
+  postedOn,
   RemoteEligibilitySchema,
   type JobDetail,
   type JobListQuery,
@@ -68,6 +70,16 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
       firstSeenAt: row.first_seen_at.toISOString(),
       postedAt: iso(row.posted_at),
       archived: isArchived(row.posted_at, row.first_seen_at, now()),
+      match: matchScore(
+        {
+          levelFit: row.level_fit,
+          roleFamily: row.role_family,
+          locationFit: row.location_fit,
+          knownCompany: row.company_id !== null,
+          postedOn: postedOn(row.posted_at, row.first_seen_at),
+        },
+        now(),
+      ),
       applyUrl: row.apply_url,
       sources: row.sources,
     };
@@ -91,8 +103,8 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
     },
 
     async listJobs(query: JobListQuery): Promise<JobListResponse> {
-      const since = query.since ? new Date(query.since) : null;
-      const { rows, ...counts } = await repository.listJobs(query, since, ageCutoffs(now()).archiveBefore);
+      const at = now();
+      const { rows, ...counts } = await repository.listJobs(query, ageCutoffs(at).archiveBefore, at);
       return { jobs: rows.map(summary), ...counts };
     },
 

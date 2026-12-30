@@ -1,4 +1,4 @@
-import { LEVEL_FITS, LocationFitSchema, ROLE_FAMILIES, type JobListQuery } from "@jobhunter/core";
+import { LEVEL_FITS, LocationFitSchema, MATCH_POINTS, ROLE_FAMILIES, type JobListQuery } from "@jobhunter/core";
 import { sql } from "kysely";
 import type { Db } from "../../platform/db/database";
 
@@ -15,9 +15,27 @@ type Facet = "fit" | "level" | "role" | "age";
 /** The date a job's age counts from. Mirrors core `postedOn` (ADR 0011). */
 const POSTED_ON = sql<Date>`least(coalesce(p.posted_at, p.first_seen_at), p.first_seen_at)`;
 
+const DAY_MS = 86_400_000;
+const pointsFor = (column: string, points: Readonly<Record<string, number>>) =>
+  sql<number>`CASE ${sql.ref(column)} ${sql.join(
+    Object.entries(points).map(([value, n]) => sql`WHEN ${value} THEN ${n}::int`),
+    sql` `,
+  )} ELSE 0 END`;
+
+/** The "Best match" score in SQL, from the same points as core `matchScore` (jobs.test checks they agree). */
+function matchSql(now: Date) {
+  const fresh = MATCH_POINTS.freshness.map(
+    ([days, n]) => sql`WHEN ${POSTED_ON} >= ${new Date(now.getTime() - days * DAY_MS)} THEN ${n}::int`,
+  );
+  return sql<number>`(${pointsFor("p.level_fit", MATCH_POINTS.level)} + ${pointsFor("p.role_family", MATCH_POINTS.role)}
+    + ${pointsFor("p.location_fit", MATCH_POINTS.location)}
+    + CASE WHEN p.company_id IS NOT NULL THEN ${MATCH_POINTS.knownCompany}::int ELSE 0 END
+    + CASE ${sql.join(fresh, sql` `)} ELSE 0 END)`;
+}
+
 export function createJobsRepository(db: Db) {
   /** Filters shared by the list and its counts. A facet's counts leave out that facet's own filter. */
-  function filtered(q: JobListQuery, since: Date | null, archiveBefore: Date, except: Facet | null = null) {
+  function filtered(q: JobListQuery, archiveBefore: Date, except: Facet | null = null) {
     let query = db.selectFrom("job_posting as p").where("p.status", "=", "open");
     if (except !== "age" && !(q.age.includes("current") && q.age.includes("archived"))) {
       query = q.age.includes("current")
@@ -27,7 +45,6 @@ export function createJobsRepository(db: Db) {
     if (except !== "fit") query = query.where("p.location_fit", "in", q.fit);
     if (except !== "level") query = query.where("p.level_fit", "in", q.level);
     if (except !== "role") query = query.where("p.role_family", "in", q.role);
-    if (q.view === "new" && since) query = query.where("p.first_seen_at", ">", since);
     if (q.q) query = query.where(sql<boolean>`p.search_tsv @@ websearch_to_tsquery('english', ${q.q})`);
     if (q.companyId) query = query.where("p.company_id", "=", q.companyId);
     return query;
@@ -36,14 +53,13 @@ export function createJobsRepository(db: Db) {
   /** Counts per value of one facet column, for every value in `keys` (zero when absent). */
   async function countBy<K extends string>(
     q: JobListQuery,
-    since: Date | null,
     archiveBefore: Date,
     facet: Facet,
     column: "location_fit" | "level_fit" | "role_family",
     keys: readonly K[],
   ): Promise<Record<K, number>> {
     const value = sql.ref(`p.${column}`);
-    const rows = await filtered(q, since, archiveBefore, facet)
+    const rows = await filtered(q, archiveBefore, facet)
       .select([sql<string>`${value}`.as("value"), (eb) => eb.fn.countAll<string>().as("n")])
       .groupBy(value)
       .execute();
@@ -64,9 +80,9 @@ export function createJobsRepository(db: Db) {
   )`;
 
   return {
-    /** `archiveBefore`: jobs posted before this are archived. The service passes it from the app clock. */
-    async listJobs(q: JobListQuery, since: Date | null, archiveBefore: Date) {
-      const base = filtered(q, since, archiveBefore);
+    /** `archiveBefore`: jobs posted before this are archived. The service passes it, and `now`, from the app clock. */
+    async listJobs(q: JobListQuery, archiveBefore: Date, now: Date) {
+      const base = filtered(q, archiveBefore);
       const rows = await base
         .select([
           "p.id",
@@ -85,6 +101,7 @@ export function createJobsRepository(db: Db) {
           "p.apply_url",
           activeSources.as("sources"),
         ])
+        .$if(q.sort === "match", (qb) => qb.orderBy(matchSql(now), "desc"))
         .$if(q.sort === "match" && !!q.q, (qb) =>
           qb.orderBy(sql`ts_rank(p.search_tsv, websearch_to_tsquery('english', ${q.q}))`, "desc"),
         )
@@ -100,10 +117,10 @@ export function createJobsRepository(db: Db) {
           .select((eb) => eb.fn.countAll<string>().as("n"))
           .executeTakeFirstOrThrow()
           .then((r) => Number(r.n)),
-        countBy(q, since, archiveBefore, "fit", "location_fit", LocationFitSchema.options),
-        countBy(q, since, archiveBefore, "level", "level_fit", LEVEL_FITS),
-        countBy(q, since, archiveBefore, "role", "role_family", ROLE_FAMILIES),
-        filtered(q, since, archiveBefore, "age")
+        countBy(q, archiveBefore, "fit", "location_fit", LocationFitSchema.options),
+        countBy(q, archiveBefore, "level", "level_fit", LEVEL_FITS),
+        countBy(q, archiveBefore, "role", "role_family", ROLE_FAMILIES),
+        filtered(q, archiveBefore, "age")
           .select([
             sql<string>`count(*) FILTER (WHERE ${POSTED_ON} >= ${archiveBefore})`.as("current"),
             sql<string>`count(*) FILTER (WHERE ${POSTED_ON} < ${archiveBefore})`.as("archived"),

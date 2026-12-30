@@ -196,7 +196,18 @@ describe("jobs API (read side, against Postgres)", () => {
 
   it("by default shows India, remote-India and unknown jobs, newest first, and counts hidden mismatches", async () => {
     const r = await list();
-    expect(titles(r)).toEqual(["Frontend Engineer", "SDE-1 (Remote)", "Backend Developer", "Software Engineer I"]);
+    // Best match first: Software Engineer I 97, SDE-1 88, Backend Developer 83, Frontend Engineer 73 (unknown company)
+    expect(titles(r)).toEqual(["Software Engineer I", "SDE-1 (Remote)", "Backend Developer", "Frontend Engineer"]);
+    // The SQL sort and the score shown agree
+    const scores = r.jobs.map((j) => j.match.score);
+    expect(scores).toEqual([97, 88, 83, 73]);
+    expect(r.jobs[0]?.match.parts.map((p) => p.label)).toEqual([
+      "Fits SDE-1",
+      "Software engineer",
+      "In India",
+      "Company you track",
+      "Posted in the last 3 days",
+    ]);
     expect(r.fitCounts).toEqual({ india: 1, remote_india: 2, unknown: 1, mismatch: 1 }); // the mismatch is visible as a count
     expect(r.total).toBe(4);
   });
@@ -232,7 +243,10 @@ describe("jobs API (read side, against Postgres)", () => {
   });
 
   it("sorts by posting date by default, falling back to first seen, and by first seen on request", async () => {
-    expect(titles(await list("?role=qa"))).toEqual(["QA Engineer, No Posting Date", "QA Engineer, Posted Last Week"]);
+    expect(titles(await list("?role=qa&sort=posted"))).toEqual([
+      "QA Engineer, No Posting Date",
+      "QA Engineer, Posted Last Week",
+    ]);
     expect(titles(await list("?role=qa&sort=seen"))).toEqual([
       "QA Engineer, Posted Last Week", // first seen 12 minutes ago, though posted a week ago
       "QA Engineer, No Posting Date",
@@ -256,13 +270,6 @@ describe("jobs API (read side, against Postgres)", () => {
   it("searches title, company and description", async () => {
     expect(titles(await list("?q=kafka"))).toEqual(["Software Engineer I"]);
     expect(titles(await list("?q=spreetail"))).toEqual(["Frontend Engineer"]);
-  });
-
-  it("shows only jobs first seen since the last visit in the 'new' view", async () => {
-    expect(titles(await list(`?view=new&since=${encodeURIComponent(hours(-1.5).toISOString())}`))).toEqual([
-      "Frontend Engineer",
-      "SDE-1 (Remote)",
-    ]);
   });
 
   it("labels locations for scanning and carries source attribution", async () => {

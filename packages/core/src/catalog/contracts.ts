@@ -11,7 +11,7 @@ export const LevelFitSchema = z.enum(LEVEL_FITS);
 export const RoleFamilySchema = z.enum(ROLE_FAMILIES);
 /** "current": posted within 30 days. "archived": 30–60 days. Older jobs are deleted (ADR 0011). */
 export const AgeSchema = z.enum(AGES);
-/** "posted": newest posted first. "seen": newest to us first. "match": best search match (needs `q`). */
+/** "match": best match score first (core/catalog/match.ts), also using text relevance when searching. "posted": newest posted. "seen": newest to us. */
 export const JobSortSchema = z.enum(["posted", "seen", "match"]);
 
 /** Recall first (ADR 0004): by default, show everything except certain mismatches. */
@@ -34,14 +34,11 @@ const RoleListSchema = z.string().transform(splitCsv).pipe(z.array(RoleFamilySch
 const AgeListSchema = z.string().transform(splitCsv).pipe(z.array(AgeSchema).min(1));
 
 export const JobListQuerySchema = z.object({
-  /** "new": first seen after `since`. "all": every open job. */
-  view: z.enum(["new", "all"]).default("all"),
-  since: z.iso.datetime().optional(),
   fit: FitListSchema.default([...DEFAULT_FITS]),
   level: LevelListSchema.default([...DEFAULT_LEVELS]),
   role: RoleListSchema.default([...DEFAULT_ROLES]),
   age: AgeListSchema.default([...DEFAULT_AGES]),
-  sort: JobSortSchema.default("posted"),
+  sort: JobSortSchema.default("match"),
   q: z.string().trim().max(200).optional(),
   companyId: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -72,6 +69,11 @@ export const JobSummarySchema = z.object({
   postedAt: z.iso.datetime().nullable(),
   /** Posted 30–60 days ago (ADR 0011). */
   archived: z.boolean(),
+  /** "Best match" score, 0–100, with the parts it adds up from. */
+  match: z.object({
+    score: z.number().int(),
+    parts: z.array(z.object({ label: z.string(), points: z.number().int() })),
+  }),
   applyUrl: z.string(),
   sources: z.array(JobSourceRefSchema),
 });

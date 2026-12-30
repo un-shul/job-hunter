@@ -8,16 +8,17 @@ import {
   LEVEL_FITS,
   LocationFitSchema,
   ROLE_FAMILIES,
-  type JobListQuery,
+  TARGET_ROLE_FAMILIES,
   VisitResponseSchema,
+  type JobListQuery,
   type JobSummary,
 } from "@jobhunter/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "../../api/client";
-import { AGE_LABELS, FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, timeAgo } from "../../format";
+import { AGE_LABELS, FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, SHORT_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
-import { FitBadge, LevelBadge, RoleBadge } from "./FitBadge";
+import { LevelBadge } from "./FitBadge";
 
 const PAGE = 50;
 
@@ -31,23 +32,24 @@ function useChoices<K extends string>(initial: readonly K[]) {
       else next.add(value);
       return next.size ? next : prev;
     });
-  return [chosen, toggle] as const;
+  const reset = () => setChosen(new Set(initial));
+  const isDefault = chosen.size === initial.length && initial.every((v) => chosen.has(v));
+  return { chosen, toggle, reset, isDefault };
 }
 
 export function JobsPage() {
-  // Opening the page starts a visit. "New" means first seen since the previous visit.
+  // Opening the page records a visit. Jobs first seen since the previous visit get a "New" badge: nothing is hidden.
   const visit = useQuery({
     queryKey: ["visit"],
     queryFn: () => postJson("/api/visits", {}, VisitResponseSchema),
     staleTime: Infinity,
   });
 
-  const [view, setView] = useState<"new" | "all">("new");
-  const [fits, toggleFit] = useChoices<JobSummary["locationFit"]>(DEFAULT_FITS);
-  const [levels, toggleLevel] = useChoices<JobSummary["levelFit"]>(DEFAULT_LEVELS);
-  const [roles, toggleRole] = useChoices<JobSummary["roleFamily"]>(DEFAULT_ROLES);
-  const [ages, toggleAge] = useChoices<(typeof AGES)[number]>(DEFAULT_AGES);
-  const [sort, setSort] = useState<JobListQuery["sort"]>("posted");
+  const fits = useChoices<JobSummary["locationFit"]>(DEFAULT_FITS);
+  const levels = useChoices<JobSummary["levelFit"]>(DEFAULT_LEVELS);
+  const roles = useChoices<JobSummary["roleFamily"]>(DEFAULT_ROLES);
+  const ages = useChoices<(typeof AGES)[number]>(DEFAULT_AGES);
+  const [sort, setSort] = useState<JobListQuery["sort"]>("match");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -56,21 +58,16 @@ export function JobsPage() {
     const t = setTimeout(() => setQ(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
+  useCloseFilterMenusOnOutsideClick();
 
-  const since = visit.data?.since ?? null;
-  // With no previous visit, everything is new, so the "new" view would just repeat "all".
-  const effectiveView = view === "new" && since ? "new" : "all";
   const params = new URLSearchParams({
-    view: effectiveView,
-    fit: [...fits].join(","),
-    level: [...levels].join(","),
-    role: [...roles].join(","),
-    age: [...ages].join(","),
-    // "Best match" needs a search. Without one, it's newest posted.
-    sort: sort === "match" && !q ? "posted" : sort,
+    fit: [...fits.chosen].join(","),
+    level: [...levels.chosen].join(","),
+    role: [...roles.chosen].join(","),
+    age: [...ages.chosen].join(","),
+    sort,
     limit: String(limit),
   });
-  if (effectiveView === "new" && since) params.set("since", since);
   if (q) params.set("q", q);
 
   const jobs = useQuery({
@@ -79,94 +76,75 @@ export function JobsPage() {
     enabled: visit.isSuccess,
     placeholderData: keepPreviousData,
   });
+  const since = visit.data?.since ?? null;
+  const filtersChanged = !(fits.isDefault && levels.isDefault && roles.isDefault && ages.isDefault);
+  const resetFilters = () => [fits, levels, roles, ages].forEach((f) => f.reset());
 
   return (
     <section>
       <div className="toolbar">
-        <div className="segmented" role="tablist">
-          <button className={view === "new" ? "on" : ""} onClick={() => setView("new")}>
-            New since last visit
-          </button>
-          <button className={view === "all" ? "on" : ""} onClick={() => setView("all")}>
-            All open jobs
-          </button>
-        </div>
         <input
           className="search"
           type="search"
-          placeholder="Search title, company, description (e.g. backend go)"
+          placeholder="Search title, company or description (e.g. backend go)"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <label className="sort">
           Sort
           <select value={sort} onChange={(e) => setSort(e.target.value as JobListQuery["sort"])}>
+            <option value="match">Best match</option>
             <option value="posted">Newest posted</option>
             <option value="seen">Newest to us</option>
-            <option value="match" disabled={!q}>
-              Best match (when searching)
-            </option>
           </select>
         </label>
       </div>
 
-      <div className="filters">
-        <ChipGroup
+      <div className="filterbar">
+        <FilterMenu
           label="Location"
           values={LocationFitSchema.options}
           labels={FIT_LABELS}
-          chosen={fits}
-          toggle={toggleFit}
+          state={fits}
           counts={jobs.data?.fitCounts}
         />
-        <ChipGroup
+        <FilterMenu
           label="Level"
           values={LEVEL_FITS}
           labels={LEVEL_LABELS}
-          chosen={levels}
-          toggle={toggleLevel}
+          state={levels}
           counts={jobs.data?.levelCounts}
         />
-        <ChipGroup
+        <FilterMenu
           label="Role"
           values={ROLE_FAMILIES}
           labels={ROLE_LABELS}
-          chosen={roles}
-          toggle={toggleRole}
+          state={roles}
           counts={jobs.data?.roleCounts}
+          dividerAfter={TARGET_ROLE_FAMILIES.length}
         />
-        <ChipGroup
-          label="Age"
-          values={AGES}
-          labels={AGE_LABELS}
-          chosen={ages}
-          toggle={toggleAge}
-          counts={jobs.data?.ageCounts}
-        />
-        {jobs.data && <span className="muted small">{jobs.data.total} jobs match</span>}
+        <FilterMenu label="Posted" values={AGES} labels={AGE_LABELS} state={ages} counts={jobs.data?.ageCounts} />
+        {filtersChanged && (
+          <button className="link" onClick={resetFilters}>
+            Reset filters
+          </button>
+        )}
       </div>
 
-      {view === "new" && visit.isSuccess && !since && (
-        <p className="note">
-          This is your first visit, so every open job is new. Next time this tab shows only what arrived since.
-        </p>
-      )}
-      {view === "new" && since && <p className="muted small">Showing jobs first seen since {timeAgo(since)}.</p>}
+      <p className="result-line muted small">
+        {jobs.data ? `${jobs.data.total} jobs` : " "}
+        {jobs.data && sort === "match" && " · best match first (hover a score to see why)"}
+      </p>
 
       {(visit.isError || jobs.isError) && (
         <p className="status-bad">Couldn't load jobs: {(visit.error ?? jobs.error)?.message}</p>
       )}
       {jobs.isPending && visit.isSuccess && <p className="muted">Loading…</p>}
-
-      {jobs.data && jobs.data.jobs.length === 0 && (
-        <p className="empty">
-          {effectiveView === "new" ? "Nothing new since your last visit." : "No jobs match these filters."}
-        </p>
-      )}
+      {jobs.data && jobs.data.jobs.length === 0 && <p className="empty">No jobs match these filters.</p>}
 
       <ul className="job-list">
         {jobs.data?.jobs.map((job) => (
-          <JobRow key={job.id} job={job} />
+          <JobRow key={job.id} job={job} isNew={since !== null && job.firstSeenAt > since} />
         ))}
       </ul>
 
@@ -180,52 +158,82 @@ export function JobsPage() {
 }
 
 /**
- * One filter as a row of chips. Each count is how many jobs that value would add or keep, with the other
- * filters applied, so an unticked chip still says what it hides (ADR 0004).
+ * One filter as a compact dropdown: the button says what's chosen, the menu lists every value with its count.
+ * Counts apply every other filter, so an unticked value still says what it hides (ADR 0004).
  */
-function ChipGroup<K extends string>(props: {
+function FilterMenu<K extends string>(props: {
   label: string;
   values: readonly K[];
   labels: Record<K, string>;
-  chosen: Set<K>;
-  toggle: (value: K) => void;
+  state: { chosen: Set<K>; toggle: (value: K) => void };
   counts: Record<K, number> | undefined;
+  /** Draw a divider before the value at this index (e.g. after your target roles). */
+  dividerAfter?: number;
 }) {
-  const { label, values, labels, chosen, toggle, counts } = props;
+  const { label, values, labels, state, counts, dividerAfter } = props;
+  const chosen = values.filter((v) => state.chosen.has(v));
+  const summary =
+    chosen.length === values.length
+      ? "Any"
+      : chosen.length <= 3
+        ? chosen.map((v) => SHORT_LABELS[v] ?? labels[v]).join(", ")
+        : `${chosen.length} of ${values.length}`;
   return (
-    <div className="filter-group" role="group" aria-label={label}>
-      <span className="filter-label">{label}</span>
-      {values.map((value) => (
-        <label key={value} className={`chip ${chosen.has(value) ? "on" : ""}`}>
-          <input type="checkbox" checked={chosen.has(value)} onChange={() => toggle(value)} />
-          {labels[value]}
-          {counts && <span className="count">{counts[value]}</span>}
-        </label>
-      ))}
-    </div>
+    <details className="filter" data-filter-menu>
+      <summary>
+        <span className="filter-name">{label}</span>
+        <span className="filter-value">{summary}</span>
+      </summary>
+      <div className="menu" role="group" aria-label={label}>
+        {values.map((value, i) => (
+          <label key={value} className={`menu-item${dividerAfter === i ? " divider" : ""}`}>
+            <input type="checkbox" checked={state.chosen.has(value)} onChange={() => state.toggle(value)} />
+            <span>{labels[value]}</span>
+            {counts && <span className="count">{counts[value]}</span>}
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }
 
-function JobRow({ job }: { job: JobSummary }) {
+/** Native <details> menus don't close on an outside click; this closes any open filter menu that wasn't clicked. */
+function useCloseFilterMenusOnOutsideClick() {
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      document.querySelectorAll<HTMLDetailsElement>("details[data-filter-menu][open]").forEach((menu) => {
+        if (!menu.contains(e.target as Node)) menu.open = false;
+      });
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+}
+
+function JobRow({ job, isNew }: { job: JobSummary; isNew: boolean }) {
   const via = job.sources.find((s) => s.attribution)?.attribution;
+  const when = job.postedAt ? `posted ${timeAgo(job.postedAt)}` : `seen ${timeAgo(job.firstSeenAt)}`;
+  const why = job.match.parts.map((p) => `+${p.points} ${p.label}`).join("\n");
   return (
     <li className="job">
       <a className="job-main" href={href.job(job.id)}>
-        <span className="job-title">{job.title}</span>
+        <span className="job-title">
+          {job.title}
+          {isNew && <span className="badge new">New</span>}
+          {job.archived && <span className="badge archived">Archived</span>}
+        </span>
         <span className="job-meta">
-          <strong>{job.companyName}</strong> · {job.locationLabel} · <span className="reason">{job.levelReason}</span>
+          <strong>{job.companyName}</strong> · {job.locationLabel} · <span title={dates(job)}>{when}</span>
+          {via && <> · via {via.label}</>}
         </span>
       </a>
       <div className="job-side">
-        <span>
-          <LevelBadge level={job.levelFit} reason={job.levelReason} />
-          <RoleBadge role={job.roleFamily} />
-          <FitBadge fit={job.locationFit} />
+        <span className="score" title={`Match ${job.match.score}/100\n${why}`}>
+          {job.match.score}
         </span>
-        <span className="muted small" title={dates(job)}>
-          {job.archived && <span className="badge archived">Archived</span>}{" "}
-          {job.postedAt ? `posted ${timeAgo(job.postedAt)}` : `first seen ${timeAgo(job.firstSeenAt)}`}
-          {via && <> · via {via.label}</>}
+        <span className="job-tags">
+          <LevelBadge level={job.levelFit} reason={job.levelReason} />
+          <span className="muted small">{ROLE_LABELS[job.roleFamily]}</span>
         </span>
       </div>
     </li>

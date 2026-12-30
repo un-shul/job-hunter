@@ -36,6 +36,11 @@ export function JobDetailPage({ id }: { id: number }) {
         </dd>
         <dt>Role</dt>
         <dd>{ROLE_LABELS[j.roleFamily]}</dd>
+        <dt>Match</dt>
+        <dd>
+          {j.match.score}/100
+          <span className="muted"> · {j.match.parts.map((p) => `+${p.points} ${p.label}`).join(" · ")}</span>
+        </dd>
         <dt>First seen</dt>
         <dd>{timeAgo(j.firstSeenAt)}</dd>
         {j.postedAt && (
