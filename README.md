@@ -47,6 +47,7 @@ Open **http://127.0.0.1:4870**. The first poll fills the list within a few minut
   - Find marked jobs again under **Status**.
   - Undo straight away from the notice that appears.
 - **New badge:** jobs that arrived since your last visit are marked **New**. Nothing is hidden because you saw it once.
+- **Last checked and Check now:** above the list you can see when the job boards were last checked. **Check now** checks them straight away, and the list refreshes when it's done. To stay polite, it skips any board checked in the last 15 minutes. Feeds wait longer: Himalayas an hour, Adzuna two hours.
 - **Freshness:** you see jobs posted in the last 30 days. Jobs posted 30–60 days ago are *archived* (one click away), and older ones are deleted automatically. Jobs you marked *Applied* are kept.
 - **Companies page:** add any company by pasting its careers page, its job board or one of its job links. The app checks the board against the provider's API before polling it.
 - **Sources page:** when each board last answered, anything failing, and companies the app can't poll (see [Limitations](#limitations)).

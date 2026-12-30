@@ -121,6 +121,43 @@ export function createCatalogRepository(db: Db) {
       return db.selectFrom("source_target").selectAll().orderBy("label").execute();
     },
 
+    /**
+     * "Check now": makes a connector's enabled targets due, except ones checked since `checkedAfter`, so a
+     * source is never polled more often than its terms allow. Returns how many became due.
+     */
+    async makeTargetsDue(connectorId: string, checkedAfter: Date, at: Date): Promise<number> {
+      const rows = await db
+        .updateTable("source_target")
+        .set({ next_run_at: at })
+        .where("enabled", "=", true)
+        .where("connector_id", "=", connectorId)
+        .where("next_run_at", ">", at)
+        .where((eb) => eb.or([eb("last_run_at", "is", null), eb("last_run_at", "<", checkedAfter)]))
+        .returning("id")
+        .execute();
+      return rows.length;
+    },
+
+    /** For the "Last checked" line: the latest success, sources due or running now, and failing ones. */
+    async freshness(at: Date): Promise<{ lastOkAt: Date | null; checking: number; failing: number }> {
+      const row = await db
+        .selectFrom("source_target")
+        .select([
+          sql<Date | null>`max(last_ok_at)`.as("last_ok_at"),
+          sql<string>`count(*) FILTER (WHERE next_run_at <= ${at})`.as("due"),
+          sql<string>`count(*) FILTER (WHERE health IN ('failing', 'blocked'))`.as("failing"),
+          sql<string>`(SELECT count(*) FROM ingestion_run r WHERE r.status = 'running'
+            AND r.started_at > ${new Date(at.getTime() - 15 * 60_000)})`.as("running"),
+        ])
+        .where("enabled", "=", true)
+        .executeTakeFirstOrThrow();
+      return {
+        lastOkAt: row.last_ok_at,
+        checking: Number(row.due) + Number(row.running),
+        failing: Number(row.failing),
+      };
+    },
+
     async listDueTargets(now: Date, limit: number): Promise<TargetRow[]> {
       return db
         .selectFrom("source_target")

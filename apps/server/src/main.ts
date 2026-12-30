@@ -1,5 +1,6 @@
 import { loadConfig } from "./config";
-import { registerCatalogJobs } from "./modules/catalog/catalog.jobs";
+import { registerCatalogController } from "./modules/catalog/catalog.controller";
+import { dispatchDue, registerCatalogJobs } from "./modules/catalog/catalog.jobs";
 import { createCatalogRepository, type CatalogRepository } from "./modules/catalog/catalog.repository";
 import { createCatalogService } from "./modules/catalog/catalog.service";
 import { ADZUNA_HOST_RULES, createConnectors, feedTargets } from "./modules/catalog/connectors";
@@ -74,6 +75,11 @@ async function main(): Promise<void> {
   registerSystemController(app, systemService);
   registerRegistryController(app, registryService);
   registerJobsController(app, createJobsService({ repository: createJobsRepository(db), now }));
+  registerCatalogController(
+    app,
+    catalogService,
+    config.workersEnabled ? () => dispatchDue(queue, catalogService) : null,
+  );
   const servingUi = await registerStaticUi(app);
 
   // Bind to loopback only (ADR 0007).

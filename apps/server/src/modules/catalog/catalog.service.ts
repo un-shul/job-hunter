@@ -13,6 +13,7 @@ import {
   stableStringify,
   tagJob,
   TransientHttpError,
+  type Freshness,
   type HttpPort,
   type JobSourceConnector,
   type RawRecord,
@@ -261,6 +262,27 @@ export function createCatalogService(deps: CatalogServiceDeps) {
       }
       if (retagged) log.info({ retagged, rulesVersion: JOB_TAG_RULES_VERSION }, "jobs re-tagged");
       return retagged;
+    },
+
+    /** For the "Last checked" line on the Jobs page. */
+    async freshness(): Promise<Freshness> {
+      const f = await repository.freshness(now());
+      return { lastCheckedAt: f.lastOkAt?.toISOString() ?? null, checking: f.checking, failing: f.failing };
+    },
+
+    /**
+     * "Check now": every source becomes due, except ones checked more recently than their terms allow
+     * (each connector's minIntervalMinutes). The poller then picks them up. Returns how many became due.
+     */
+    async requestRefresh(): Promise<number> {
+      const at = now();
+      let queued = 0;
+      for (const connector of Object.values(connectors)) {
+        const checkedAfter = new Date(at.getTime() - connector.policy.minIntervalMinutes * 60_000);
+        queued += await repository.makeTargetsDue(connector.id, checkedAfter, at);
+      }
+      if (queued) log.info({ queued }, "check now: sources made due");
+      return queued;
     },
 
     async dueTargetIds(limit = 50): Promise<number[]> {

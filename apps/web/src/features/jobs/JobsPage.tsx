@@ -26,6 +26,7 @@ import { getJson, postJson } from "../../api/client";
 import { AGE_LABELS, FIT_LABELS, LEVEL_LABELS, ROLE_LABELS, SHORT_LABELS, STATUS_LABELS, timeAgo } from "../../format";
 import { href } from "../../router";
 import { LevelBadge } from "./FitBadge";
+import { Freshness } from "./Freshness";
 import { MarkButtons, useMarkJob } from "./MarkButtons";
 
 const PAGE = 50;
@@ -251,14 +252,17 @@ export function JobsPage() {
         )}
       </div>
 
-      <p className="result-line muted small">
-        {jobs.data ? `${jobs.data.total} jobs` : " "}
-        {jobs.data &&
-          sort === "match" &&
-          ` · best match for ${target.levels.map((l) => LEVEL_TARGETS[l].label).join(" or ")}, ${target.roles
-            .map((r) => ROLE_TARGETS[r].label.toLowerCase())
-            .join(" or ")} (hover a score to see why)`}
-      </p>
+      <div className="result-line muted small">
+        <span>
+          {jobs.data ? `${jobs.data.total} jobs` : " "}
+          {jobs.data &&
+            sort === "match" &&
+            ` · best match for ${target.levels.map((l) => LEVEL_TARGETS[l].label).join(" or ")}, ${target.roles
+              .map((r) => ROLE_TARGETS[r].label.toLowerCase())
+              .join(" or ")} (hover a score to see why)`}
+        </span>
+        <Freshness />
+      </div>
 
       {lastMarked && (
         <p className="notice">

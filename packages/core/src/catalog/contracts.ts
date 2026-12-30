@@ -139,6 +139,19 @@ export const JobDetailSchema = JobSummarySchema.extend({
 });
 export type JobDetail = z.infer<typeof JobDetailSchema>;
 
+/** GET /api/freshness: how fresh the list is, for the "Last checked" line. */
+export const FreshnessSchema = z.object({
+  /** The most recent successful check of any source. Null before the first. */
+  lastCheckedAt: z.iso.datetime().nullable(),
+  /** Sources due or being checked right now. */
+  checking: z.number().int(),
+  /** Sources whose last check failed or was blocked (details on the Sources page). */
+  failing: z.number().int(),
+});
+export type Freshness = z.infer<typeof FreshnessSchema>;
+/** POST /api/refresh ("Check now"): how many sources were made due. */
+export const RefreshResponseSchema = z.object({ queued: z.number().int() });
+
 /** POST /api/jobs/:id/mark. null clears the mark. */
 export const MarkRequestSchema = z.object({ mark: JobMarkSchema.nullable() });
 export const MarkResponseSchema = z.object({ id: z.number().int(), mark: JobMarkSchema.nullable() });

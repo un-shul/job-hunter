@@ -57,7 +57,8 @@ export const ashbyConnector: JobSourceConnector<AshbyConfig> = {
   configSchema: AshbyConfigSchema,
   capabilities: { fullDescription: true, completeSnapshot: true },
   policy: {
-    minIntervalMinutes: 60,
+    // Public, cached board APIs that every careers-page view hits. "Check now" may re-poll after 15 minutes.
+    minIntervalMinutes: 15,
     dailyRequestBudget: null,
     attribution: null,
     applyVia: "employer",
