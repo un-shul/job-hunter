@@ -13,7 +13,9 @@ import {
   VisitResponseSchema,
   type JobListQuery,
   type JobSummary,
+  type LevelTarget,
   type MatchTarget,
+  type RoleTarget,
 } from "@jobhunter/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -26,16 +28,51 @@ const PAGE = 50;
 
 /** What you're looking for, remembered in this browser. Anything unreadable falls back to the default. */
 const TARGET_KEY = "jobhunter.lookingFor";
+const LEVEL_KEYS = Object.keys(LEVEL_TARGETS) as LevelTarget[];
+const ROLE_KEYS = Object.keys(ROLE_TARGETS) as RoleTarget[];
+const LEVEL_TARGET_LABELS = Object.fromEntries(LEVEL_KEYS.map((k) => [k, LEVEL_TARGETS[k].label])) as Record<
+  LevelTarget,
+  string
+>;
+const ROLE_TARGET_LABELS = Object.fromEntries(ROLE_KEYS.map((k) => [k, ROLE_TARGETS[k].label])) as Record<
+  RoleTarget,
+  string
+>;
+
 function loadTarget(): MatchTarget {
   try {
-    const saved = JSON.parse(localStorage.getItem(TARGET_KEY) ?? "null") as Partial<MatchTarget> | null;
-    if (saved?.level && saved.level in LEVEL_TARGETS && saved.role && saved.role in ROLE_TARGETS) {
-      return { level: saved.level, role: saved.role };
-    }
+    const saved = JSON.parse(localStorage.getItem(TARGET_KEY) ?? "null") as {
+      levels?: unknown;
+      roles?: unknown;
+      level?: unknown; // the single-choice shape saved before multi-select
+      role?: unknown;
+    } | null;
+    const pick = <K extends string>(keys: readonly K[], list: unknown, single: unknown): K[] =>
+      (Array.isArray(list) ? list : [single]).filter((v): v is K => keys.includes(v as K));
+    const levels = pick(LEVEL_KEYS, saved?.levels, saved?.level);
+    const roles = pick(ROLE_KEYS, saved?.roles, saved?.role);
+    if (levels.length && roles.length) return { levels, roles };
   } catch {
     // storage blocked or corrupt: use the default
   }
   return DEFAULT_TARGET;
+}
+
+const sameTarget = (a: MatchTarget, b: MatchTarget) =>
+  a.levels.length === b.levels.length &&
+  a.levels.every((l) => b.levels.includes(l)) &&
+  a.roles.length === b.roles.length &&
+  a.roles.every((r) => b.roles.includes(r));
+
+/** Adapts a list in the target to the menu's chosen-set and toggle. The last choice can't be unticked. */
+function choiceOf<K extends string>(values: readonly K[], change: (next: K[]) => void) {
+  return {
+    chosen: new Set(values),
+    toggle: (value: K) => {
+      const next = values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+      if (next.length) change(next);
+    },
+  };
 }
 function saveTarget(target: MatchTarget): void {
   try {
@@ -102,8 +139,8 @@ export function JobsPage() {
     role: [...roles.chosen].join(","),
     age: [...ages.chosen].join(","),
     sort,
-    levelTarget: target.level,
-    roleTarget: target.role,
+    levelTargets: target.levels.join(","),
+    roleTargets: target.roles.join(","),
     limit: String(limit),
   });
   if (q) params.set("q", q);
@@ -122,29 +159,21 @@ export function JobsPage() {
     <section>
       <div className="looking-for">
         <span className="looking-label">Looking for</span>
-        <select
-          aria-label="Level you're looking for"
-          value={target.level}
-          onChange={(e) => lookFor({ ...target, level: e.target.value as MatchTarget["level"] })}
-        >
-          {Object.entries(LEVEL_TARGETS).map(([key, t]) => (
-            <option key={key} value={key}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Kind of role you're looking for"
-          value={target.role}
-          onChange={(e) => lookFor({ ...target, role: e.target.value as MatchTarget["role"] })}
-        >
-          {Object.entries(ROLE_TARGETS).map(([key, t]) => (
-            <option key={key} value={key}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        {(target.level !== DEFAULT_TARGET.level || target.role !== DEFAULT_TARGET.role) && (
+        <FilterMenu
+          label="Level"
+          values={LEVEL_KEYS}
+          labels={LEVEL_TARGET_LABELS}
+          state={choiceOf(target.levels, (levels) => lookFor({ ...target, levels }))}
+          counts={undefined}
+        />
+        <FilterMenu
+          label="Role"
+          values={ROLE_KEYS}
+          labels={ROLE_TARGET_LABELS}
+          state={choiceOf(target.roles, (roles) => lookFor({ ...target, roles }))}
+          counts={undefined}
+        />
+        {!sameTarget(target, DEFAULT_TARGET) && (
           <button className="link" onClick={() => lookFor(DEFAULT_TARGET)}>
             Back to SDE-1, any software role
           </button>
@@ -204,7 +233,9 @@ export function JobsPage() {
         {jobs.data ? `${jobs.data.total} jobs` : " "}
         {jobs.data &&
           sort === "match" &&
-          ` · best match for ${LEVEL_TARGETS[target.level].label}, ${ROLE_TARGETS[target.role].label.toLowerCase()} (hover a score to see why)`}
+          ` · best match for ${target.levels.map((l) => LEVEL_TARGETS[l].label).join(" or ")}, ${target.roles
+            .map((r) => ROLE_TARGETS[r].label.toLowerCase())
+            .join(" or ")} (hover a score to see why)`}
       </p>
 
       {(visit.isError || jobs.isError) && (
@@ -284,7 +315,7 @@ function useCloseFilterMenusOnOutsideClick() {
 function JobRow({ job, isNew }: { job: JobSummary; isNew: boolean }) {
   const via = job.sources.find((s) => s.attribution)?.attribution;
   const when = job.postedAt ? `posted ${timeAgo(job.postedAt)}` : `seen ${timeAgo(job.firstSeenAt)}`;
-  const why = job.match.parts.map((p) => `+${p.points} ${p.label}`).join("\n");
+  const why = job.match.parts.map((p) => `${p.label} +${p.points}`).join(", ");
   return (
     <li className="job">
       <a className="job-main" href={href.job(job.id)}>
@@ -299,8 +330,17 @@ function JobRow({ job, isNew }: { job: JobSummary; isNew: boolean }) {
         </span>
       </a>
       <div className="job-side">
-        <span className="score" title={`Match ${job.match.score}/100\n${why}`}>
+        <span className="score" tabIndex={0} aria-label={`Match ${job.match.score} out of 100: ${why}`}>
           {job.match.score}
+          <span className="score-card" role="tooltip">
+            <strong>Match {job.match.score}/100</strong>
+            {job.match.parts.map((part) => (
+              <span key={part.label} className="score-part">
+                <span>{part.label}</span>
+                <span>+{part.points}</span>
+              </span>
+            ))}
+          </span>
         </span>
         <span className="job-tags">
           <LevelBadge level={job.levelFit} reason={job.levelReason} />

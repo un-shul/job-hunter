@@ -27,7 +27,7 @@ The only prerequisite is [Homebrew](https://brew.sh). A new Mac starts with an e
 
 Open **http://127.0.0.1:4870**. Company boards are polled every hour and Adzuna every 3 hours, while the app runs and the Mac is awake. After sleep or a restart it catches up on its own.
 
-- **Jobs** starts with **Looking for**: a level (SDE-1, SDE-2, senior) and a kind of role (any software, backend, frontend, mobile, DevOps, AI/ML, and more). It ranks and filters for that. The default is SDE-1 in any software role: jobs in India or remote-open-to-India, posted in the last 30 days, best match first. Hover a job's score to see why it ranks there. Jobs that arrived since your last visit carry a **New** badge. Four dropdowns (Location, Level, Role, Posted) show what they hide as counts, and nothing is silently dropped.
+- **Jobs** starts with **Looking for**: one or more levels (SDE-1, SDE-2, senior) and one or more kinds of role (any software, backend, frontend, mobile, DevOps, AI/ML, and more). It ranks and filters for that. The default is SDE-1 in any software role: jobs in India or remote-open-to-India, posted in the last 30 days, best match first. Hover a job's score to see why it ranks there. Jobs that arrived since your last visit carry a **New** badge. Four dropdowns (Location, Level, Role, Posted) show what they hide as counts, and nothing is silently dropped.
 - **Companies:** add any company by pasting its careers page, ATS board or a job link.
 - **Sources:** when every board and feed last answered, what failed, and known blind spots.
 

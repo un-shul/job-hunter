@@ -53,18 +53,18 @@ describe("what you're looking for", () => {
     matchScore({ ...job, ...over }, NOW, target).score;
 
   it("defaults to SDE-1 in any software role: today's behaviour", () => {
-    expect(DEFAULT_TARGET).toEqual({ level: "sde1", role: "software" });
+    expect(DEFAULT_TARGET).toEqual({ levels: ["sde1"], roles: ["software"] });
     expect(score({}, DEFAULT_TARGET)).toBe(matchScore(job, NOW).score);
   });
 
   it("for SDE-2, puts SDE-2-level jobs first", () => {
-    const sde2 = { level: "sde2", role: "software" } as const;
+    const sde2 = { levels: ["sde2"], roles: ["software"] } as const;
     expect(score({ levelFit: "stretch" }, sde2)).toBeGreaterThan(score({ levelFit: "fits" }, sde2));
     expect(score({ levelFit: "fits" }, sde2)).toBeGreaterThan(score({ levelFit: "intern" }, sde2));
   });
 
   it("for mobile, puts mobile roles first and keeps generic software roles in play", () => {
-    const mobile = { level: "sde1", role: "mobile" } as const;
+    const mobile = { levels: ["sde1"], roles: ["mobile"] } as const;
     expect(score({ roleFamily: "mobile" }, mobile)).toBeGreaterThan(score({ roleFamily: "general" }, mobile));
     expect(score({ roleFamily: "general" }, mobile)).toBeGreaterThan(score({ roleFamily: "security" }, mobile));
   });
@@ -74,13 +74,20 @@ describe("what you're looking for", () => {
       levels: ["fits", "stretch", "unstated"],
       roles: ["general", "backend", "frontend", "fullstack", "data_ml", "unclear"],
     });
-    expect(targetFilters({ level: "sde2", role: "devops" }).roles).toEqual([
+    expect(targetFilters({ levels: ["sde2"], roles: ["devops"] }).roles).toEqual([
       "general",
       "backend",
       "unclear",
       "devops",
       "systems",
     ]);
+  });
+
+  it("with several choices, gives each job the best of them and filters for all of them", () => {
+    const both = { levels: ["sde1", "sde2"], roles: ["backend", "mobile"] } as const;
+    expect(score({ levelFit: "fits" }, both)).toBe(score({ levelFit: "stretch" }, both)); // both levels score 30
+    expect(score({ roleFamily: "mobile" }, both)).toBe(score({ roleFamily: "backend" }, both));
+    expect(targetFilters(both).roles).toEqual(["general", "backend", "frontend", "fullstack", "unclear", "mobile"]);
   });
 
   it("offers every level and role target with a label", () => {

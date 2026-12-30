@@ -111,7 +111,7 @@ export function createJobsService({ repository, now }: JobsServiceDeps) {
     async listJobs(query: JobListQuery): Promise<JobListResponse> {
       const at = now();
       const { rows, ...counts } = await repository.listJobs(query, ageCutoffs(at).archiveBefore, at);
-      const target = { level: query.levelTarget, role: query.roleTarget };
+      const target = { levels: query.levelTargets, roles: query.roleTargets };
       return { jobs: rows.map((row) => summary(row, target)), ...counts };
     },
 

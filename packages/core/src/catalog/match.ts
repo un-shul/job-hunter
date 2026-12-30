@@ -52,11 +52,12 @@ export const ROLE_TARGETS = {
 
 export type LevelTarget = keyof typeof LEVEL_TARGETS;
 export type RoleTarget = keyof typeof ROLE_TARGETS;
+/** What you're looking for: one or more levels, and one or more kinds of role. Neither list is empty. */
 export interface MatchTarget {
-  level: LevelTarget;
-  role: RoleTarget;
+  levels: readonly LevelTarget[];
+  roles: readonly RoleTarget[];
 }
-export const DEFAULT_TARGET: MatchTarget = { level: "sde1", role: "software" };
+export const DEFAULT_TARGET: MatchTarget = { levels: ["sde1"], roles: ["software"] };
 
 export const MATCH_POINTS = {
   location: { india: 20, remote_india: 18, unknown: 8, mismatch: 0 },
@@ -72,22 +73,33 @@ export const MATCH_POINTS = {
   ] as const,
 } as const;
 
-/** A target's points for every level and role family (0 where it has none). The repository sorts by these. */
+/**
+ * A target's points for every level and role family (0 where it has none). With several choices, a job gets
+ * the best of them: SDE-1 + SDE-2 scores SDE-1-level and SDE-2-level jobs alike. The repository sorts by these.
+ */
 export function targetPoints(target: MatchTarget): {
   level: Record<LevelFit, number>;
   role: Record<RoleFamily, number>;
 } {
-  const rolePoints: Partial<Record<RoleFamily, number>> = ROLE_TARGETS[target.role].points;
-  return {
-    level: LEVEL_TARGETS[target.level].points,
-    role: Object.fromEntries(ROLE_FAMILIES.map((f) => [f, rolePoints[f] ?? 0])) as Record<RoleFamily, number>,
-  };
+  const best = (values: number[]) => Math.max(0, ...values);
+  const level = Object.fromEntries(
+    LEVEL_FITS.map((l) => [l, best(target.levels.map((t) => LEVEL_TARGETS[t].points[l]))]),
+  ) as Record<LevelFit, number>;
+  const role = Object.fromEntries(
+    ROLE_FAMILIES.map((f) => [
+      f,
+      best(target.roles.map((t) => (ROLE_TARGETS[t].points as Partial<Record<RoleFamily, number>>)[f] ?? 0)),
+    ]),
+  ) as Record<RoleFamily, number>;
+  return { level, role };
 }
 
-/** The level and role filters to start from for a target: what it scores. */
+/** The level and role filters to start from for a target: everything any of its choices scores. */
 export function targetFilters(target: MatchTarget): { levels: LevelFit[]; roles: RoleFamily[] } {
   const roles = ROLE_FAMILIES.filter((f) => targetPoints(target).role[f] > 0);
-  const levels = LEVEL_FITS.filter((l) => (LEVEL_TARGETS[target.level].filter as readonly LevelFit[]).includes(l));
+  const levels = LEVEL_FITS.filter((l) =>
+    target.levels.some((t) => (LEVEL_TARGETS[t].filter as readonly LevelFit[]).includes(l)),
+  );
   return { levels, roles };
 }
 

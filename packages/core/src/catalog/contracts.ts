@@ -41,8 +41,16 @@ export const JobListQuerySchema = z.object({
   age: AgeListSchema.default([...DEFAULT_AGES]),
   sort: JobSortSchema.default("match"),
   /** What you're looking for: it sets the "Best match" points (core/catalog/match.ts). */
-  levelTarget: z.enum(Object.keys(LEVEL_TARGETS) as [LevelTarget, ...LevelTarget[]]).default("sde1"),
-  roleTarget: z.enum(Object.keys(ROLE_TARGETS) as [RoleTarget, ...RoleTarget[]]).default("software"),
+  levelTargets: z
+    .string()
+    .transform(splitCsv)
+    .pipe(z.array(z.enum(Object.keys(LEVEL_TARGETS) as [LevelTarget, ...LevelTarget[]])).min(1))
+    .default(["sde1"]),
+  roleTargets: z
+    .string()
+    .transform(splitCsv)
+    .pipe(z.array(z.enum(Object.keys(ROLE_TARGETS) as [RoleTarget, ...RoleTarget[]])).min(1))
+    .default(["software"]),
   q: z.string().trim().max(200).optional(),
   companyId: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

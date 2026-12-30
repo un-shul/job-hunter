@@ -111,7 +111,7 @@ export function createJobsRepository(db: Db) {
           activeSources.as("sources"),
         ])
         .$if(q.sort === "match", (qb) =>
-          qb.orderBy(matchSql(now, { level: q.levelTarget, role: q.roleTarget }), "desc"),
+          qb.orderBy(matchSql(now, { levels: q.levelTargets, roles: q.roleTargets }), "desc"),
         )
         .$if(q.sort === "match" && !!q.q, (qb) =>
           qb.orderBy(sql`ts_rank(p.search_tsv, websearch_to_tsquery('english', ${q.q}))`, "desc"),

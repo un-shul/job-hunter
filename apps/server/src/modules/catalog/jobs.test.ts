@@ -264,7 +264,12 @@ describe("jobs API (read side, against Postgres)", () => {
 
   it("ranks for what you're looking for: QA roles first when you look for QA", async () => {
     expect(titles(await list("?role=qa,general"))[0]).toBe("Software Engineer I");
-    expect(titles(await list("?role=qa,general&roleTarget=qa"))[0]).toBe("QA Engineer, No Posting Date");
+    expect(titles(await list("?role=qa,general&roleTargets=qa"))[0]).toBe("QA Engineer, No Posting Date");
+    // Several choices: each job gets the best of them, so the QA job and the SDE-1 job both rank high
+    expect(titles(await list("?role=qa,general&roleTargets=qa,software")).slice(0, 2)).toEqual([
+      "Software Engineer I",
+      "SDE-1 (Remote)",
+    ]);
   });
 
   it("explains each job's level", async () => {
@@ -315,8 +320,9 @@ describe("jobs API (read side, against Postgres)", () => {
       "role=software,chef",
       "age=ancient",
       "sort=random",
-      "levelTarget=junior",
-      "roleTarget=chef",
+      "levelTargets=junior",
+      "roleTargets=chef",
+      "roleTargets=",
     ]) {
       const res = await app.inject({ method: "GET", url: `/api/jobs?${qs}`, headers: { host: HOST } });
       expect(res.statusCode, qs).toBe(400);

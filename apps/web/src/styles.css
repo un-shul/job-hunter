@@ -348,8 +348,9 @@ input:not([type]) {
   min-width: 140px;
 }
 
-/* The match score: a small, quiet number. Hover for the parts it adds up from. */
+/* The match score: a small, quiet number. Hover or focus it for the card that explains it. */
 .score {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 2.2rem;
@@ -360,7 +361,48 @@ input:not([type]) {
   font-size: 0.85rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  cursor: help;
+}
+
+.score:hover,
+.score:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+
+.score-card {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 230px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  gap: 4px;
+}
+
+.score:hover .score-card,
+.score:focus-visible .score-card {
+  display: grid;
+}
+
+.score-part {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.85rem;
+}
+
+.score-part span:last-child {
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
 }
 
 .badge.new {

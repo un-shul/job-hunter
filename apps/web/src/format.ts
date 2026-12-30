@@ -68,5 +68,7 @@ export const SHORT_LABELS: Record<string, string> = {
   senior: "Senior+",
   intern: "Intern",
   current: "Last 30 days",
+  sde1: "SDE-1",
+  sde2: "SDE-2",
   archived: "30–60 days",
 };
