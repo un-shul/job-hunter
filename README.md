@@ -125,3 +125,7 @@ docs/                   Architecture, decisions (ADRs), source research, plans
 - **Layering is enforced:** for example, a controller importing a repository fails `npm run check` ([ADR 0008](docs/adr/0008-layered-architecture.md)).
 - **Migrations:** add `apps/server/migrations/NNNN_name.sql` with the next number, and update `apps/server/src/platform/db/schema.ts`. Never edit an applied migration; the runner checks them.
 - **Rules are tested on real data:** level, role and location rules are table-tested on real titles and descriptions. If you find a job tagged wrongly, add it to the relevant test and fix the rule.
+
+## License
+
+[MIT](LICENSE). Use it, change it and share it. Keep the copyright notice.

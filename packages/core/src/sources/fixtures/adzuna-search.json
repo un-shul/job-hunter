@@ -6,7 +6,7 @@
     {
       "__CLASS__": "Adzuna::API::Response::Job",
       "id": "5012345678",
-      "adref": "eyJhbGciOiJIUzI1NiJ9.eyJzIjoiZXhhbXBsZSJ9.sig",
+      "adref": "example-adref",
       "title": "Software Engineer I - <strong>Backend</strong>",
       "description": "We are hiring a backend <strong>software engineer</strong> with 0-2 years of experience in Java &amp; Spring&#8230;",
       "created": "2026-12-29T06:30:00Z",
